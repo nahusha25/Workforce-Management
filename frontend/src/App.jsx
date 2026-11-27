@@ -1,35 +1,63 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { AuthProvider, useAuth } from '@/components/auth/AuthContext';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { LoginPage } from '@/pages/LoginPage';
+import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
+import { ClientsPage } from '@/pages/admin/ClientsPage';
+import { ProjectsPage } from '@/pages/admin/ProjectsPage';
+import { SitesPage } from '@/pages/admin/SitesPage';
+import { ActivitiesPage } from '@/pages/admin/ActivitiesPage';
+import { WorkOrdersPage } from '@/pages/admin/WorkOrdersPage';
+import { MaterialsPage } from '@/pages/admin/MaterialsPage';
+import { EmployeesPage } from '@/pages/admin/EmployeesPage';
 
-function App() {
-  const [count, setCount] = useState(0)
+function ProtectedRoutes() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <div className="flex items-center gap-3 text-sm text-slate-500">
+          <div className="h-5 w-5 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
+          Loading Workforce Command Center...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <AppLayout>
+      <Routes>
+        <Route path="/admin" element={<AdminOverviewPage />} />
+        <Route path="/admin/clients" element={<ClientsPage />} />
+        <Route path="/admin/projects" element={<ProjectsPage />} />
+        <Route path="/admin/sites" element={<SitesPage />} />
+        <Route path="/admin/activities" element={<ActivitiesPage />} />
+        <Route path="/admin/work-orders" element={<WorkOrdersPage />} />
+        <Route path="/admin/materials" element={<MaterialsPage />} />
+        <Route path="/admin/employees" element={<EmployeesPage />} />
+        <Route path="*" element={<Navigate to="/admin" replace />} />
+      </Routes>
+    </AppLayout>
+  );
 }
 
-export default App
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Toaster position="top-right" richColors closeButton />
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/*" element={<ProtectedRoutes />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

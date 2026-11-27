@@ -1,0 +1,120 @@
+{
+ "actions": [],
+ "autoname": "format:WO-{YYYY}-{#####}",
+ "creation": "2026-11-27 18:45:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "work_order_title",
+  "project",
+  "site",
+  "status",
+  "column_break_1",
+  "billing_basis",
+  "activity",
+  "target_quantity",
+  "uom",
+  "start_date",
+  "due_date",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "work_order_title",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Work Order Title",
+   "reqd": 1
+  },
+  {
+   "fieldname": "project",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Project",
+   "options": "WF Project",
+   "reqd": 1
+  },
+  {
+   "fieldname": "site",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Project Site",
+   "options": "WF Project Site",
+   "reqd": 1
+  },
+  {
+   "default": "Open",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Draft\nOpen\nIn Progress\nCompleted\nCancelled",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Unit Rate",
+   "fieldname": "billing_basis",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Billing Basis",
+   "options": "Unit Rate\nFixed Lump Sum\nTime & Material",
+   "reqd": 1
+  },
+  {
+   "fieldname": "activity",
+   "fieldtype": "Link",
+   "label": "Primary Activity",
+   "options": "WF Activity"
+  },
+  {
+   "default": "0",
+   "fieldname": "target_quantity",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Target Quantity"
+  },
+  {
+   "fetch_from": "activity.uom",
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "Unit of Measure"
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start Date"
+  },
+  {
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "label": "Due Date"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-27 18:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Work Order",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"read": 1, "report": 1, "role": "Director"},
+  {"read": 1, "role": "Supervisor"},
+  {"read": 1, "role": "Field Employee"}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

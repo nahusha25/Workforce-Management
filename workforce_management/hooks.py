@@ -89,6 +89,9 @@ website_route_rules = [
 # Installation
 # ------------
 
+after_install = "workforce_management.setup.after_install"
+after_migrate = "workforce_management.setup.after_migrate"
+
 # before_install = "workforce_management.install.before_install"
 # after_install = "workforce_management.install.after_install"
 

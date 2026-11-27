@@ -1,0 +1,148 @@
+{
+ "actions": [],
+ "autoname": "field:employee_code",
+ "creation": "2026-11-27 18:45:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "employee_code",
+  "full_name",
+  "mobile_number",
+  "email",
+  "user",
+  "column_break_1",
+  "system_role",
+  "classification",
+  "trade_roles",
+  "pay_basis",
+  "pay_rate",
+  "supervisor",
+  "status",
+  "section_break_sites",
+  "assigned_sites"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Code",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "full_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Full Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "mobile_number",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Mobile Number",
+   "reqd": 1
+  },
+  {
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "System User",
+   "options": "User"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Field Employee",
+   "fieldname": "system_role",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "System Role",
+   "options": "Field Employee\nSupervisor\nDirector\nAdministrator",
+   "reqd": 1
+  },
+  {
+   "default": "Regular",
+   "fieldname": "classification",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Classification",
+   "options": "Regular\nContract",
+   "reqd": 1
+  },
+  {
+   "description": "Comma-separated trade roles (e.g. Technician, Rigger, Electrician)",
+   "fieldname": "trade_roles",
+   "fieldtype": "Data",
+   "label": "Trade Roles"
+  },
+  {
+   "default": "Daily",
+   "fieldname": "pay_basis",
+   "fieldtype": "Select",
+   "label": "Pay Basis",
+   "options": "Hourly\nDaily\nMonthly",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "pay_rate",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Pay Rate",
+   "reqd": 1
+  },
+  {
+   "fieldname": "supervisor",
+   "fieldtype": "Link",
+   "label": "Reporting Supervisor",
+   "options": "WF Employee"
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Active\nInactive",
+   "reqd": 1
+  },
+  {
+   "fieldname": "section_break_sites",
+   "fieldtype": "Section Break",
+   "label": "Assigned Sites"
+  },
+  {
+   "fieldname": "assigned_sites",
+   "fieldtype": "Table",
+   "label": "Assigned Sites",
+   "options": "WF Employee Site"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-27 18:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Employee",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"read": 1, "report": 1, "role": "Director"},
+  {"read": 1, "role": "Supervisor"},
+  {"read": 1, "role": "Field Employee"}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
