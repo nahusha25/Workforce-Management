@@ -1,0 +1,299 @@
+import React, { useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Building2,
+  FolderKanban,
+  MapPin,
+  Wrench,
+  ClipboardList,
+  Package,
+  Users,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  Menu,
+  X,
+  ShieldCheck,
+  LayoutDashboard,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useAuth } from '@/components/auth/AuthContext';
+import { Badge } from '@/components/ui';
+
+const NAV_GROUPS = [
+  {
+    label: 'Overview',
+    items: [
+      { to: '/admin', label: 'Command Center', icon: LayoutDashboard, end: true },
+    ],
+  },
+  {
+    label: 'Master Data',
+    items: [
+      { to: '/admin/clients', label: 'Clients', icon: Building2 },
+      { to: '/admin/projects', label: 'Projects', icon: FolderKanban },
+      { to: '/admin/sites', label: 'Project Sites', icon: MapPin },
+      { to: '/admin/activities', label: 'Activities & Rates', icon: Wrench },
+      { to: '/admin/work-orders', label: 'Work Orders', icon: ClipboardList },
+      { to: '/admin/materials', label: 'Materials Catalogue', icon: Package },
+      { to: '/admin/employees', label: 'Employees', icon: Users },
+    ],
+  },
+];
+
+const MOBILE_TABS = [
+  { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
+  { to: '/admin/sites', label: 'Sites', icon: MapPin },
+  { to: '/admin/work-orders', label: 'Orders', icon: ClipboardList },
+  { to: '/admin/employees', label: 'Team', icon: Users },
+];
+
+export function AppLayout({ children }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const allNavItems = NAV_GROUPS.flatMap((g) => g.items);
+  const currentNav =
+    allNavItems.find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to))) ||
+    allNavItems[0];
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row">
+      {/* Desktop Sidebar */}
+      <aside
+        className={cn(
+          'hidden lg:flex flex-col bg-[#0F172A] text-slate-300 border-r border-slate-800 shrink-0 transition-all duration-200 sticky top-0 h-screen z-30',
+          collapsed ? 'w-[72px]' : 'w-64'
+        )}
+      >
+        {/* Brand */}
+        <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800/80">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="h-9 w-9 rounded-lg bg-[#4F46E5] flex items-center justify-center text-white font-bold shrink-0 shadow-sm">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            {!collapsed && (
+              <div className="truncate">
+                <p className="text-sm font-bold text-white tracking-tight leading-none">Workforce</p>
+                <p className="text-[11px] text-slate-400 mt-1 leading-none">Field Operations ERP</p>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label}>
+              {!collapsed && (
+                <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                  {group.label}
+                </p>
+              )}
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      title={collapsed ? item.label : undefined}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                          isActive
+                            ? 'bg-[#1E293B] text-white shadow-xs border border-slate-700/60'
+                            : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60',
+                          collapsed && 'justify-center px-0'
+                        )
+                      }
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        {/* User Footer */}
+        <div className="p-3 border-t border-slate-800/80">
+          <div
+            className={cn(
+              'flex items-center gap-3 p-2 rounded-lg bg-slate-800/50',
+              collapsed && 'justify-center'
+            )}
+          >
+            <div className="h-8 w-8 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
+              {(user?.full_name || user?.user || 'A')[0].toUpperCase()}
+            </div>
+            {!collapsed && (
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-white truncate">
+                  {user?.full_name || user?.user || 'Administrator'}
+                </p>
+                <p className="text-[11px] text-slate-400 truncate">{user?.primary_role || 'Administrator'}</p>
+              </div>
+            )}
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+        {/* Sticky Header */}
+        <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span>Workforce ERP</span>
+                <span>/</span>
+                <span className="text-slate-600 font-medium">{currentNav?.label}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Badge tone="indigo" dot>
+              {user?.primary_role || 'Administrator'}
+            </Badge>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="lg:hidden p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-100"
+              title="Sign out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">{children}</main>
+      </div>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid grid-cols-5 items-center px-1">
+        {MOBILE_TABS.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              end={tab.end}
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors',
+                  isActive ? 'text-[#4F46E5]' : 'text-slate-500'
+                )
+              }
+            >
+              <Icon className="h-5 w-5" />
+              <span>{tab.label}</span>
+            </NavLink>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium text-slate-500"
+        >
+          <Menu className="h-5 w-5" />
+          <span>More</span>
+        </button>
+      </nav>
+
+      {/* Mobile Slide-Over Menu */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div className="fixed inset-0 bg-slate-900/50" onClick={() => setMobileMenuOpen(false)} />
+          <div className="relative z-10 w-72 bg-[#0F172A] text-slate-200 h-full flex flex-col p-4">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-lg bg-[#4F46E5] flex items-center justify-center text-white">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+                <span className="font-bold text-white text-sm">Workforce ERP</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto py-4 space-y-5">
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    {group.label}
+                  </p>
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          end={item.end}
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium',
+                              isActive ? 'bg-[#1E293B] text-white' : 'text-slate-400 hover:text-white'
+                            )
+                          }
+                        >
+                          <Icon className="h-4 w-4" />
+                          <span>{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0F172A" />
+    <title>Workforce Management · Command Center</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    {% for css_file in css_files %}
+    <link rel="stylesheet" href="{{ css_file }}" />
+    {% endfor %}
+  </head>
+  <body class="bg-[#F8FAFC] text-[#0F172A] antialiased">
+    <div id="root"></div>
+    <script>
+      window.csrf_token = "{{ csrf_token }}";
+      window.frappe = window.frappe || {};
+      window.frappe.csrf_token = "{{ csrf_token }}";
+    </script>
+    {% if entry_js %}
+    <script type="module" src="{{ entry_js }}"></script>
+    {% else %}
+    <div style="padding: 2rem; font-family: sans-serif;">
+      <h2>Frontend assets not built yet</h2>
+      <p>Run <code>npm run build</code> inside <code>apps/workforce_management/frontend</code>.</p>
+    </div>
+    {% endif %}
+  </body>
+</html>
