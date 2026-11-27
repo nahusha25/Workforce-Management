@@ -28,7 +28,7 @@ function ProtectedRoutes() {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/workforce/login" replace />;
   }
 
   return (
@@ -54,6 +54,7 @@ export default function App() {
       <AuthProvider>
         <Toaster position="top-right" richColors closeButton />
         <Routes>
+          <Route path="/workforce/login" element={<LoginPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/*" element={<ProtectedRoutes />} />
         </Routes>
