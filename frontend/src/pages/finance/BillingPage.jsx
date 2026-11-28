@@ -666,7 +666,7 @@ export function BillingPage() {
           <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4 mb-6">
             <div>
               <h1 className="text-2xl font-bold">TAX INVOICE</h1>
-              <p className="text-sm text-slate-600 mt-1">Workforce Field Operations ERP</p>
+              <p className="text-sm text-slate-600 mt-1">Workforce Management</p>
             </div>
             <div className="text-right text-sm font-mono-num">
               <p className="font-bold text-lg">{inv.invoice_number}</p>

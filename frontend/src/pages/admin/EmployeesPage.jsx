@@ -143,7 +143,11 @@ export function EmployeesPage() {
     {
       key: 'employee_code',
       header: 'Code',
-      render: (r) => <span className="font-mono-num text-xs font-semibold text-indigo-600">{r.employee_code}</span>,
+      render: (r) => (
+        <span className="font-mono-num tabular-nums text-xs font-semibold text-indigo-600 whitespace-nowrap">
+          {r.employee_code}
+        </span>
+      ),
     },
     {
       key: 'full_name',

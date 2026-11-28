@@ -253,9 +253,13 @@ export function AppLayout({ children }) {
               <ShieldCheck className="h-5 w-5" />
             </div>
             {!collapsed && (
-              <div className="truncate">
-                <p className="text-sm font-bold text-white tracking-tight leading-none">Workforce</p>
-                <p className="text-[11px] text-slate-400 mt-1 leading-none">Field Operations ERP</p>
+              <div className="min-w-0">
+                <p className="text-[13px] font-bold text-white tracking-tight leading-tight truncate">
+                  Workforce Management
+                </p>
+                <p className="text-[11px] text-slate-400 mt-0.5 leading-none truncate">
+                  Field Operations
+                </p>
               </div>
             )}
           </div>
@@ -372,7 +376,7 @@ export function AppLayout({ children }) {
             </button>
             <div>
               <div className="flex items-center gap-2 text-xs text-slate-400">
-                <span>Workforce ERP</span>
+                <span>Workforce Management</span>
                 <span>/</span>
                 <span className="text-slate-600 font-medium">{currentNav?.label || 'Workspace'}</span>
               </div>
@@ -470,7 +474,7 @@ export function AppLayout({ children }) {
                 <div className="h-8 w-8 rounded-lg bg-[#4F46E5] flex items-center justify-center text-white">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
-                <span className="font-bold text-white text-sm">Workforce ERP</span>
+                <span className="font-bold text-white text-sm">Workforce Management</span>
               </div>
               <button
                 type="button"

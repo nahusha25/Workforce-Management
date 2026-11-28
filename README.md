@@ -1,6 +1,6 @@
-# Workforce Management System (Frappe Field Operations ERP)
+# Workforce Management
 
-A full-stack, role-based **Field Operations ERP & Workforce Management System** built on **Frappe Framework v16** and **React (Vite + Tailwind CSS)** for construction, telecom, and infrastructure field teams.
+A custom, role-based **Field Operations & Workforce Management** platform built on **Frappe Framework v16** and **React (Vite + Tailwind CSS)** for construction, telecom, and infrastructure field teams.
 
 ---
 

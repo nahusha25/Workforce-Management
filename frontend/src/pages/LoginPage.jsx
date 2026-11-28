@@ -159,8 +159,8 @@ export function LoginPage() {
             <ShieldCheck className="h-5 w-5 text-white" />
           </div>
           <div>
-            <p className="text-base font-bold tracking-tight leading-none">Workforce</p>
-            <p className="text-xs text-slate-400 mt-1 leading-none">Field Operations ERP</p>
+            <p className="text-base font-bold tracking-tight leading-none">Workforce Management</p>
+            <p className="text-xs text-slate-400 mt-1 leading-none">Field Operations</p>
           </div>
         </div>
 
@@ -209,8 +209,8 @@ export function LoginPage() {
             <div className="h-12 w-12 rounded-xl bg-[#4F46E5] text-white flex items-center justify-center mx-auto shadow-lg shadow-indigo-500/25">
               <ShieldCheck className="h-6 w-6" />
             </div>
-            <h1 className="text-xl font-bold text-white mt-4 tracking-tight">Workforce Command Center</h1>
-            <p className="text-xs text-slate-400 mt-1">Role-Based Field Operations ERP</p>
+            <h1 className="text-xl font-bold text-white mt-4 tracking-tight">Workforce Management</h1>
+            <p className="text-xs text-slate-400 mt-1">Field Operations</p>
           </div>
 
           <Card className="p-6 sm:p-8 shadow-xl border-slate-200">
