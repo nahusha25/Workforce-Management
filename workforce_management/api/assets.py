@@ -75,6 +75,11 @@ def get_assets(site=None, status=None, category=None, search=None):
         order_by="modified desc",
     )
 
+    for a in assets:
+        if a.get("current_status") != "Assigned":
+            a["assigned_employee"] = None
+            a["assigned_employee_name"] = ""
+
     if search:
         q = search.strip().lower()
         assets = [
@@ -105,8 +110,8 @@ def get_assets(site=None, status=None, category=None, search=None):
     )
     employees = frappe.get_all(
         "WF Employee",
-        filters={"status": "Active"},
-        fields=["name", "employee_code", "full_name", "trade_roles"],
+        filters={"status": "Active", "system_role": ["in", ["Field Employee", "Supervisor"]]},
+        fields=["name", "employee_code", "full_name", "trade_roles", "system_role"],
         order_by="full_name asc",
     )
 
@@ -242,6 +247,10 @@ def issue_asset(
     if not employee or not frappe.db.exists("WF Employee", employee):
         frappe.throw("Please select a valid employee.")
 
+    emp_role = frappe.db.get_value("WF Employee", employee, "system_role")
+    if emp_role not in ("Field Employee", "Supervisor"):
+        frappe.throw("Tools and assets can only be assigned to Field Employees or Supervisors.")
+
     doc = frappe.get_doc("WF Asset", asset)
     if doc.current_status != "Available":
         frappe.throw(
@@ -297,6 +306,7 @@ def return_asset(
 
     prev_employee = doc.assigned_employee
     doc.assigned_employee = None
+    doc.assigned_employee_name = ""
     doc.condition = condition
     doc.current_status = "Damaged" if condition in ("Damaged", "Unusable") else "Available"
 

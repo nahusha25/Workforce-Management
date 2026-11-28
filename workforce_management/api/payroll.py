@@ -26,7 +26,7 @@ def _compute_employee_payroll_rows(period_start, period_end, project_site=None):
 
     active_employees = frappe.get_all(
         "WF Employee",
-        filters={"status": "Active"},
+        filters={"status": "Active", "system_role": ["in", ["Field Employee", "Supervisor"]]},
         fields=["name", "employee_code", "full_name", "pay_basis", "pay_rate", "classification"],
         order_by="full_name asc",
     )

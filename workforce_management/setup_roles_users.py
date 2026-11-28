@@ -139,3 +139,25 @@ def cleanup_orphaned_wf_users():
 
     frappe.db.commit()
     return {"deleted_users": deleted}
+
+
+@frappe.whitelist()
+def cleanup_stale_asset_custody():
+    """Clear stale assigned_employee / assigned_employee_name on Available assets."""
+    stale = frappe.get_all(
+        "WF Asset",
+        filters={"current_status": "Available"},
+        fields=["name", "asset_code", "assigned_employee", "assigned_employee_name"],
+    )
+    cleared = []
+    for a in stale:
+        if a.get("assigned_employee") or a.get("assigned_employee_name"):
+            frappe.db.set_value(
+                "WF Asset",
+                a["name"],
+                {"assigned_employee": None, "assigned_employee_name": ""},
+                update_modified=False,
+            )
+            cleared.append(a["asset_code"] or a["name"])
+    frappe.db.commit()
+    return {"cleared_assets": cleared}

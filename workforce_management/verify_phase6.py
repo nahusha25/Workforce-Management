@@ -121,4 +121,47 @@ def run():
     master_data.delete_employee("EMP-REUSE-TEST")
     print("[PASS] Permanent employee + user deletion frees mobile number for immediate reuse")
 
+    # 5. Asset custody clearing & Admin separation from Field Workers
+    asset_data = assets.get_assets()
+    assignable_ids = {e["name"] for e in asset_data["employees"]}
+    assert "EMP-ADMIN-01" not in assignable_ids, "Admin must be excluded from assignable asset employees"
+    assert "EMP-SUP-01" in assignable_ids, "Supervisor should be included in assignable asset employees"
+
+    admin_blocked_asset = False
+    tmp_asset_code = "AST-P6-TEST"
+    if not frappe.db.exists("WF Asset", tmp_asset_code):
+        frappe.get_doc({
+            "doctype": "WF Asset",
+            "asset_code": tmp_asset_code,
+            "asset_name": "P6 Test Drill",
+            "category": "Power Tool",
+            "current_status": "Available",
+            "condition": "New",
+        }).insert(ignore_permissions=True)
+
+    try:
+        assets.issue_asset(asset=tmp_asset_code, employee="EMP-ADMIN-01")
+    except Exception:
+        admin_blocked_asset = True
+    assert admin_blocked_asset, "Expected issue_asset to reject Admin employee"
+
+    assets.issue_asset(asset=tmp_asset_code, employee="EMP-SUP-01")
+    ret_res = assets.return_asset(asset=tmp_asset_code, condition="Good", site="__WAREHOUSE__")
+    assert ret_res["asset"]["current_status"] == "Available"
+    assert not ret_res["asset"].get("assigned_employee"), "assigned_employee must be cleared on return"
+    assert not ret_res["asset"].get("assigned_employee_name"), "assigned_employee_name must be cleared on return"
+    frappe.db.sql("DELETE FROM `tabWF Asset Movement` WHERE asset = %s", (tmp_asset_code,))
+    frappe.delete_doc("WF Asset", tmp_asset_code, force=True, ignore_permissions=True)
+    print("[PASS] Asset return clears custody and issue_asset blocks Admin assignment")
+
+    # Payroll & Team Attendance exclude Admin
+    pay_prev = payroll.preview_payroll_run(today, today)
+    pay_emp_ids = {r["employee"] for r in pay_prev["employees"]}
+    assert "EMP-ADMIN-01" not in pay_emp_ids, "Admin must be excluded from payroll run"
+
+    team_att = attendance.get_team_attendance(date=today)
+    att_emp_ids = {r["employee"] for r in team_att["records"]}
+    assert "EMP-ADMIN-01" not in att_emp_ids, "Admin must be excluded from team attendance"
+    print("[PASS] Team Attendance & Payroll exclude monitoring Admins")
+
     print("\nALL PHASE 6 VERIFICATION CHECKS PASSED!")

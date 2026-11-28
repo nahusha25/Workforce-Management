@@ -19,15 +19,22 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             "WF Project Site", filters={"project": project}, pluck="name"
         ) or ["__NONE__"]
 
-    # 1. Active Employees & Today's Attendance
-    active_employees = frappe.db.count("WF Employee", filters={"status": "Active"})
+    # 1. Active Employees & Today's Attendance (Field Employees & Supervisors only)
+    field_workers = set(
+        frappe.get_all(
+            "WF Employee",
+            filters={"status": "Active", "system_role": ["in", ["Field Employee", "Supervisor"]]},
+            pluck="name",
+        )
+    )
+    active_employees = len(field_workers)
     att_today_filters = {"attendance_date": today, "override_status": ["!=", "Rejected"]}
     if site_filter_list:
         att_today_filters["site"] = ["in", site_filter_list]
     today_att_emps = frappe.get_all(
         "WF Attendance", filters=att_today_filters, pluck="employee"
     )
-    today_attendance_count = len(set(today_att_emps))
+    today_attendance_count = len(set(today_att_emps) & field_workers)
     today_attendance_rate = (
         round((today_attendance_count / active_employees) * 100.0, 1)
         if active_employees > 0

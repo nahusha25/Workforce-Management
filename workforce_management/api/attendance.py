@@ -330,9 +330,15 @@ def get_team_attendance(date=None, filter_mode="all"):
         for e in frappe.get_all(
             "WF Employee",
             filters={"name": ["in", emp_ids]},
-            fields=["name", "employee_code", "trade_roles", "mobile_number"],
+            fields=["name", "employee_code", "trade_roles", "mobile_number", "system_role"],
         ):
             emp_map[e["name"]] = e
+
+    all_records = [
+        r
+        for r in all_records
+        if emp_map.get(r.get("employee"), {}).get("system_role") in ("Field Employee", "Supervisor")
+    ]
 
     site_map = {}
     if site_ids:

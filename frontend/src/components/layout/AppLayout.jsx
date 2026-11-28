@@ -97,8 +97,6 @@ function getNavGroups(role) {
           { to: '/supervisor/verification', label: 'Verification Queue', icon: ListChecks },
           { to: '/inventory', label: 'Site Inventory', icon: Boxes },
           { to: '/assets', label: 'Assets & Tools', icon: Hammer },
-          { to: '/field/attendance', label: 'My Attendance', icon: Clock },
-          { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
         ],
       },
       {

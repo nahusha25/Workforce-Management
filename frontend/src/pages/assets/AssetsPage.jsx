@@ -301,11 +301,13 @@ export function AssetsPage() {
           <p className="font-medium text-slate-800">
             {r.current_site_name || 'Central Warehouse'}
           </p>
-          {r.assigned_employee_name && (
+          {r.current_status === 'Assigned' && r.assigned_employee_name ? (
             <p className="text-indigo-600 font-medium mt-0.5">
               Custody: {r.assigned_employee_name}
             </p>
-          )}
+          ) : r.current_status === 'Available' ? (
+            <p className="text-slate-400 text-[11px] mt-0.5">In Store</p>
+          ) : null}
         </div>
       ),
     },
