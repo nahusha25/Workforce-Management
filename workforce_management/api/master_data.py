@@ -350,4 +350,30 @@ def save_employee(data):
 
 @frappe.whitelist()
 def delete_employee(name):
-    return _delete_doc("WF Employee", name)
+    _require_admin()
+    if not name or not frappe.db.exists("WF Employee", name):
+        frappe.throw(f"WF Employee '{name}' not found.", frappe.DoesNotExistError)
+
+    emp = frappe.get_doc("WF Employee", name)
+    linked_user = emp.user
+    if linked_user in ("Administrator", "Guest", frappe.session.user):
+        frappe.throw("You cannot delete your own employee account or core system accounts.")
+
+    if linked_user:
+        try:
+            frappe.sessions.clear_sessions(user=linked_user)
+        except Exception:
+            pass
+
+    frappe.delete_doc("WF Employee", name, force=True, ignore_permissions=True)
+
+    if (
+        linked_user
+        and linked_user not in ("Administrator", "Guest", frappe.session.user)
+        and frappe.db.exists("User", linked_user)
+        and not frappe.db.exists("WF Employee", {"user": linked_user})
+    ):
+        frappe.delete_doc("User", linked_user, force=True, ignore_permissions=True)
+
+    frappe.db.commit()
+    return {"deleted": True, "name": name, "deleted_user": linked_user}

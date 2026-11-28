@@ -77,7 +77,10 @@ def run():
     if not hasattr(frappe.local, "login_manager"):
         from types import SimpleNamespace
 
-        frappe.local.login_manager = SimpleNamespace(login_as=lambda u: frappe.set_user(u))
+        frappe.local.login_manager = SimpleNamespace(
+            login_as=lambda u: frappe.set_user(u),
+            logout=lambda user=None: None,
+        )
         frappe.local.session_obj = SimpleNamespace(data=frappe._dict(), update=lambda force=False: None)
     res2 = auth.request_mobile_otp("9999900002")
     ctx = auth.verify_mobile_otp("9999900002", res2["dev_otp"])
@@ -85,4 +88,37 @@ def run():
     print("[PASS] Dev OTP Toast login verified")
 
     frappe.set_user("Administrator")
+
+    # 4. Permanent Employee + User delete & mobile number reuse
+    for old_emp in ("EMP-DEL-TEST", "EMP-REUSE-TEST"):
+        if frappe.db.exists("WF Employee", old_emp):
+            master_data.delete_employee(old_emp)
+    tmp_mobile = "9900099999"
+    master_data.save_employee({
+        "employee_code": "EMP-DEL-TEST",
+        "full_name": "Delete Test User",
+        "mobile_number": tmp_mobile,
+        "email": "deltest@workforce.local",
+        "system_role": "Field Employee",
+        "status": "Active",
+    })
+    assert frappe.db.exists("WF Employee", "EMP-DEL-TEST")
+    assert frappe.db.exists("User", "deltest@workforce.local")
+
+    master_data.delete_employee("EMP-DEL-TEST")
+    assert not frappe.db.exists("WF Employee", "EMP-DEL-TEST"), "WF Employee should be deleted"
+    assert not frappe.db.exists("User", "deltest@workforce.local"), "Linked User should be deleted"
+
+    master_data.save_employee({
+        "employee_code": "EMP-REUSE-TEST",
+        "full_name": "Reuse Mobile User",
+        "mobile_number": tmp_mobile,
+        "email": "reusetest@workforce.local",
+        "system_role": "Field Employee",
+        "status": "Active",
+    })
+    assert frappe.db.exists("WF Employee", "EMP-REUSE-TEST")
+    master_data.delete_employee("EMP-REUSE-TEST")
+    print("[PASS] Permanent employee + user deletion frees mobile number for immediate reuse")
+
     print("\nALL PHASE 6 VERIFICATION CHECKS PASSED!")

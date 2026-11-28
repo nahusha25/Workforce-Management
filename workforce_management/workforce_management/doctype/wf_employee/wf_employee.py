@@ -17,6 +17,29 @@ class WFEmployee(Document):
     def on_update(self):
         self._sync_user()
 
+    def on_trash(self):
+        if self.user in ("Administrator", "Guest", frappe.session.user):
+            frappe.throw("Cannot delete your own employee account or core system accounts.")
+        frappe.db.sql("UPDATE `tabWF Employee` SET supervisor = NULL WHERE supervisor = %s", (self.name,))
+        if self.user:
+            frappe.db.sql(
+                "UPDATE `tabWF Project Site` SET assigned_supervisor = NULL WHERE assigned_supervisor = %s",
+                (self.user,),
+            )
+
+    def after_delete(self):
+        if (
+            self.user
+            and self.user not in ("Administrator", "Guest", frappe.session.user)
+            and frappe.db.exists("User", self.user)
+            and not frappe.db.exists("WF Employee", {"user": self.user})
+        ):
+            try:
+                frappe.sessions.clear_sessions(user=self.user)
+            except Exception:
+                pass
+            frappe.delete_doc("User", self.user, force=True, ignore_permissions=True)
+
     def _target_email(self):
         if self.email and self.email.strip():
             return self.email.strip().lower()

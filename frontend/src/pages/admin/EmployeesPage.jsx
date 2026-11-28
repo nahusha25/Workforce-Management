@@ -123,7 +123,12 @@ export function EmployeesPage() {
 
   const handleDelete = async (row, e) => {
     e.stopPropagation();
-    if (!window.confirm(`Delete employee "${row.full_name}" (${row.employee_code})?`)) return;
+    if (
+      !window.confirm(
+        `Permanently delete employee "${row.full_name}" (${row.employee_code})? This will permanently delete their account and login access.`
+      )
+    )
+      return;
     try {
       await callMethod('workforce_management.api.master_data.delete_employee', { name: row.name });
       toast.success('Employee removed');

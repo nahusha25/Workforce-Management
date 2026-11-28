@@ -88,3 +88,54 @@ def create_default_accounts(
         "admin": {"employee": admin_doc.name, "user": admin_doc.user, "role": admin_doc.system_role},
         "supervisor": {"employee": sup_doc.name, "user": sup_doc.user, "role": sup_doc.system_role},
     }
+
+
+@frappe.whitelist()
+def cleanup_orphaned_wf_users():
+    """Permanently delete orphaned Workforce User records that have no linked WF Employee."""
+    protected = {"Administrator", "Guest", "admin@workforce.local"}
+    linked_users = set(frappe.get_all("WF Employee", pluck="user") or [])
+
+    wf_role_users = set(
+        frappe.get_all(
+            "Has Role",
+            filters={
+                "parenttype": "User",
+                "role": [
+                    "in",
+                    [
+                        "Field Employee",
+                        "Supervisor",
+                        "Director",
+                        "WF Field Employee",
+                        "WF Supervisor",
+                        "WF Admin",
+                    ],
+                ],
+            },
+            pluck="parent",
+        )
+        or []
+    )
+    stale_mobile_users = set(
+        frappe.get_all("User", filters={"mobile_no": "9900020043"}, pluck="name") or []
+    )
+
+    candidates = (wf_role_users | stale_mobile_users) - protected - linked_users
+    deleted = []
+    for uname in sorted(candidates):
+        if not frappe.db.exists("User", uname):
+            continue
+        try:
+            frappe.sessions.clear_sessions(user=uname)
+        except Exception:
+            pass
+        frappe.db.sql(
+            "UPDATE `tabWF Project Site` SET assigned_supervisor = NULL WHERE assigned_supervisor = %s",
+            (uname,),
+        )
+        frappe.delete_doc("User", uname, force=True, ignore_permissions=True)
+        deleted.append(uname)
+
+    frappe.db.commit()
+    return {"deleted_users": deleted}
