@@ -164,4 +164,50 @@ def run():
     assert "EMP-ADMIN-01" not in att_emp_ids, "Admin must be excluded from team attendance"
     print("[PASS] Team Attendance & Payroll exclude monitoring Admins")
 
+    # 6. Verification Queue excludes Admin & Admin cannot punch attendance/work log
+    vq = verification.get_daily_verification_queue(date=today)
+    vq_emp_ids = {r["employee"] for r in vq["records"]}
+    assert "EMP-ADMIN-01" not in vq_emp_ids, "Admin must be excluded from verification queue"
+
+    frappe.set_user(admin_user)
+    admin_checkin_blocked = False
+    try:
+        attendance.check_in(site="Izensphere", latitude=12.9716, longitude=77.5946)
+    except Exception:
+        admin_checkin_blocked = True
+    assert admin_checkin_blocked, "Admin must be blocked from punching field attendance"
+    frappe.set_user("Administrator")
+    print("[PASS] Verification Queue excludes Admin and Admin is blocked from check_in")
+
+    # 7. 10-hour shift -> 2.0 OT hours @ 1x rate
+    ot_emp_code = "EMP-OT-P6"
+    if frappe.db.exists("WF Employee", ot_emp_code):
+        master_data.delete_employee(ot_emp_code)
+    frappe.get_doc({
+        "doctype": "WF Employee",
+        "employee_code": ot_emp_code,
+        "full_name": "OT Test Worker",
+        "mobile_number": "9900088888",
+        "email": "ottest@workforce.local",
+        "system_role": "Field Employee",
+        "pay_basis": "Daily",
+        "pay_rate": 800.0,
+        "status": "Active",
+    }).insert(ignore_permissions=True)
+    ot_att = frappe.get_doc({
+        "doctype": "WF Attendance",
+        "employee": ot_emp_code,
+        "site": frappe.get_all("WF Project Site", filters={"status": "Active"}, pluck="name")[0],
+        "attendance_date": today,
+        "total_working_hours": 10.0,
+        "override_status": "Not Required",
+    }).insert(ignore_permissions=True)
+    ot_prev = payroll.preview_payroll_run(today, today)
+    ot_row = [r for r in ot_prev["employees"] if r["employee"] == ot_emp_code][0]
+    assert ot_row["overtime_hours"] == 2.0, f"Expected 2.0 OT hours, got {ot_row['overtime_hours']}"
+    assert ot_row["overtime_pay"] == 200.0, f"Expected 200.0 (1x rate), got {ot_row['overtime_pay']}"
+    frappe.delete_doc("WF Attendance", ot_att.name, force=True, ignore_permissions=True)
+    master_data.delete_employee(ot_emp_code)
+    print("[PASS] 10-hour shift produces 2.0 OT hours paid at 1x rate (200.0)")
+
     print("\nALL PHASE 6 VERIFICATION CHECKS PASSED!")

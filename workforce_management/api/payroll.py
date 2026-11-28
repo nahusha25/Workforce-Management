@@ -135,16 +135,16 @@ def _compute_employee_payroll_rows(period_start, period_end, project_site=None):
         if pay_basis == "Daily":
             base_pay = days_worked * pay_rate
             hourly_equiv = pay_rate / 8.0
-            overtime_pay = overtime_hours * hourly_equiv * 1.5
+            overtime_pay = overtime_hours * hourly_equiv * 1.0
         elif pay_basis == "Hourly":
             regular_hours = max(0.0, total_hours - overtime_hours)
             base_pay = regular_hours * pay_rate
-            overtime_pay = overtime_hours * pay_rate * 1.5
+            overtime_pay = overtime_hours * pay_rate * 1.0
         elif pay_basis == "Monthly":
             daily_equiv = pay_rate / 30.0
             base_pay = days_worked * daily_equiv
             hourly_equiv = daily_equiv / 8.0
-            overtime_pay = overtime_hours * hourly_equiv * 1.5
+            overtime_pay = overtime_hours * hourly_equiv * 1.0
 
         base_pay = round(base_pay, 2)
         overtime_pay = round(overtime_pay, 2)

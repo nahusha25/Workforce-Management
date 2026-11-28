@@ -279,6 +279,8 @@ def get_work_log_form_context(work_date=None, site=None):
 @frappe.whitelist()
 def save_daily_work_log(payload=None):
     emp_doc = _get_current_employee(require_active=True)
+    if emp_doc.system_role not in ("Field Employee", "Supervisor"):
+        frappe.throw("Only Field Employees and Supervisors can submit daily work logs.")
     data = _parse_payload(payload)
 
     work_date = data.get("work_date") or nowdate()

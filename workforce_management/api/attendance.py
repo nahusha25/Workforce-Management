@@ -79,6 +79,8 @@ def _save_selfie_file(selfie_data, docname, prefix):
 @frappe.whitelist()
 def check_in(site, latitude, longitude, selfie=None):
     emp = _get_current_employee(require_active=True)
+    if emp.system_role not in ("Field Employee", "Supervisor"):
+        frappe.throw("Only Field Employees and Supervisors can punch site attendance.")
 
     if not site or not frappe.db.exists("WF Project Site", site):
         frappe.throw("Selected project site does not exist.")
@@ -140,6 +142,8 @@ def check_in(site, latitude, longitude, selfie=None):
 @frappe.whitelist()
 def check_out(attendance_name=None, latitude=None, longitude=None, selfie=None):
     emp = _get_current_employee(require_active=True)
+    if emp.system_role not in ("Field Employee", "Supervisor"):
+        frappe.throw("Only Field Employees and Supervisors can punch site attendance.")
 
     if attendance_name:
         if not frappe.db.exists("WF Attendance", attendance_name):

@@ -267,7 +267,7 @@ export function PayrollPage() {
             Workforce Payroll &amp; Reimbursements
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Calculate attendance wages, overtime (1.5x), and approved local purchase reimbursements
+            Calculate attendance wages, overtime (&gt;8 hrs @ 1× rate), and approved local purchase reimbursements
           </p>
         </div>
         <Button

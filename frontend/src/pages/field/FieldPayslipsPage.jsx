@@ -92,7 +92,7 @@ export function FieldPayslipsPage() {
                         <span className="font-mono-num font-medium">{formatINR(ps.base_pay)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-slate-500">Overtime (1.5x)</span>
+                        <span className="text-slate-500">Overtime (1×)</span>
                         <span className="font-mono-num font-medium">
                           {formatINR(ps.overtime_pay)}
                         </span>

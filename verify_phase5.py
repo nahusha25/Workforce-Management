@@ -147,20 +147,20 @@ def run_verification():
         assert len(prev_pay["employees"]) == 1, f"Expected 1 employee, got {prev_pay['employees']}"
         row = prev_pay["employees"][0]
         assert row["base_pay"] == 800.0, f"Expected base_pay 800, got {row['base_pay']}"
-        assert row["overtime_pay"] == 300.0, f"Expected overtime_pay 300, got {row['overtime_pay']}"
+        assert row["overtime_pay"] == 200.0, f"Expected overtime_pay 200, got {row['overtime_pay']}"
         assert row["local_purchase_reimbursement"] == 1200.0, f"Expected reimb 1200, got {row['local_purchase_reimbursement']}"
-        assert row["net_pay"] == 2300.0, f"Expected net_pay 2300, got {row['net_pay']}"
-        print("[PASS] Payroll preview calculation (Daily + 1.5x OT + Local Purchase reimbursement)")
+        assert row["net_pay"] == 2200.0, f"Expected net_pay 2200, got {row['net_pay']}"
+        print("[PASS] Payroll preview calculation (Daily + 1x OT + Local Purchase reimbursement)")
 
         run_detail = payroll.create_payroll_run(today, today, site.name, "Phase 5 test run")
         run_name = run_detail["run"]["name"]
         ps_name = run_detail["payslips"][0]["name"]
-        assert run_detail["run"]["net_payable"] == 2300.0
+        assert run_detail["run"]["net_payable"] == 2200.0
 
         # Adjustment
         adj_detail = payroll.update_payslip_adjustment(ps_name, bonus=500, deductions=100, remarks="Bonus")
-        assert adj_detail["payslips"][0]["net_pay"] == 2700.0
-        assert adj_detail["run"]["net_payable"] == 2700.0
+        assert adj_detail["payslips"][0]["net_pay"] == 2600.0
+        assert adj_detail["run"]["net_payable"] == 2600.0
         print("[PASS] Payslip bonus/deduction adjustment recalculates run totals")
 
         # Approve

@@ -14,7 +14,7 @@ def get_daily_verification_queue(date=None, site=None):
 
     employees = frappe.get_all(
         "WF Employee",
-        filters={"status": "Active"},
+        filters={"status": "Active", "system_role": ["in", ["Field Employee", "Supervisor"]]},
         fields=["name", "employee_code", "full_name", "trade_roles", "mobile_number"],
         order_by="full_name asc",
     )
