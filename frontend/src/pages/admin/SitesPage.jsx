@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapPin, Plus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { parseGoogleMapsCoordinates } from '@/utils/geolocation';
 import { formatCoords } from '@/lib/utils';
 import { SiteLocationPicker } from '@/components/map/SiteLocationPicker';
 import {
@@ -35,6 +36,7 @@ export function SitesPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [pasteCoords, setPasteCoords] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -274,6 +276,26 @@ export function SitesPage() {
             radiusMeters={form.geofence_radius_m}
             onChange={(lat, lng) => setForm((prev) => ({ ...prev, latitude: lat, longitude: lng }))}
           />
+
+          <FormField
+            label="Paste Google Maps Coordinates"
+            hint="Paste '12.971598, 77.594566' or a Google Maps URL containing @lat,lng to snap the pin"
+          >
+            <Input
+              mono
+              value={pasteCoords}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPasteCoords(val);
+                const parsed = parseGoogleMapsCoordinates(val);
+                if (parsed) {
+                  setForm((prev) => ({ ...prev, latitude: parsed.lat, longitude: parsed.lng }));
+                  toast.success(`Pinned ${parsed.lat}, ${parsed.lng}`);
+                }
+              }}
+              placeholder="12.971598, 77.594566 or https://maps.google.com/.../@12.971598,77.594566,17z"
+            />
+          </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <FormField label="Latitude" required>

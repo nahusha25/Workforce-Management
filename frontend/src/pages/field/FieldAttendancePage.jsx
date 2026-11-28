@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   MapPin,
   Navigation,
@@ -14,6 +14,8 @@ import {
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Select, Skeleton } from '@/components/ui';
+import { GpsAccuracyBadge } from '@/components/GpsAccuracyBadge';
+import { sampleBestGpsPosition } from '@/utils/geolocation';
 
 function haversineMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
@@ -48,6 +50,7 @@ export function FieldAttendancePage() {
   const [submitting, setSubmitting] = useState(false);
   const [elapsed, setElapsed] = useState('00:00:00');
   const [checkoutModal, setCheckoutModal] = useState(null);
+  const gpsSessionRef = useRef(null);
 
   const loadAttendance = useCallback(async () => {
     try {
@@ -65,33 +68,37 @@ export function FieldAttendancePage() {
     }
   }, [selectedSite]);
 
-  const captureGps = useCallback(() => {
-    if (!navigator.geolocation) {
-      setGpsError('Geolocation is not supported by this browser.');
-      return;
-    }
+  const captureGps = useCallback(async () => {
+    gpsSessionRef.current?.cancel();
     setLocating(true);
     setGpsError('');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setCoords({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-          accuracy: Math.round(pos.coords.accuracy || 0),
-        });
-        setLocating(false);
+
+    const session = sampleBestGpsPosition({
+      targetAccuracy: 15,
+      maxDurationMs: 8000,
+      onUpdate: (fix) => {
+        setCoords({ lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy });
       },
-      (err) => {
-        setGpsError(err.message || 'Unable to retrieve GPS location.');
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 10000 }
-    );
+    });
+    gpsSessionRef.current = session;
+
+    try {
+      const best = await session.promise;
+      if (!best) return;
+      setCoords({ lat: best.lat, lng: best.lng, accuracy: best.accuracy });
+    } catch (err) {
+      setGpsError(err.message || 'Unable to retrieve GPS location.');
+    } finally {
+      setLocating(false);
+    }
   }, []);
 
   useEffect(() => {
     loadAttendance();
     captureGps();
+    return () => {
+      gpsSessionRef.current?.cancel();
+    };
   }, [loadAttendance, captureGps]);
 
   const todayRecord = data?.today_record;
@@ -267,22 +274,36 @@ export function FieldAttendancePage() {
                 <Navigation className="h-4 w-4 text-[#4F46E5]" />
                 <span>Live GPS Location</span>
               </div>
-              <button
-                type="button"
-                onClick={captureGps}
-                disabled={locating}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${locating ? 'animate-spin' : ''}`} />
-                {locating ? 'Locating...' : 'Refresh GPS'}
-              </button>
+              <div className="flex items-center gap-2">
+                {locating && coords && (
+                  <button
+                    type="button"
+                    onClick={() => gpsSessionRef.current?.useBestNow()}
+                    className="text-xs font-semibold text-slate-600 hover:text-slate-900 hover:underline cursor-pointer"
+                  >
+                    Use Current Fix
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={captureGps}
+                  disabled={locating}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#4F46E5] hover:underline cursor-pointer"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${locating ? 'animate-spin' : ''}`} />
+                  {locating ? 'Locking...' : 'Refresh GPS'}
+                </button>
+              </div>
             </div>
 
             {coords ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-mono-num text-slate-600">
-                  {coords.lat.toFixed(6)}, {coords.lng.toFixed(6)}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-mono-num text-slate-600">
+                    {coords.lat.toFixed(6)}, {coords.lng.toFixed(6)}
+                  </span>
+                  <GpsAccuracyBadge accuracy={coords.accuracy} locating={locating} />
+                </div>
                 {liveDistanceM !== null && (
                   <Badge tone={withinGeofence ? 'emerald' : 'amber'} dot>
                     {withinGeofence
@@ -292,8 +313,9 @@ export function FieldAttendancePage() {
                 )}
               </div>
             ) : (
-              <div className="text-xs text-amber-700">
-                {gpsError || 'Capturing GPS coordinates...'}
+              <div className="flex flex-wrap items-center gap-2 text-xs text-amber-700">
+                {locating && <GpsAccuracyBadge accuracy={null} locating />}
+                <span>{gpsError || (locating ? '' : 'Capturing GPS coordinates...')}</span>
               </div>
             )}
 
@@ -301,7 +323,9 @@ export function FieldAttendancePage() {
               <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  You are outside the permitted geofence radius. Check-in is still allowed, but will be flagged for supervisor review.
+                  {coords?.accuracy > 80
+                    ? `Weak GPS signal (±${coords.accuracy}m) — step outdoors or tap Refresh GPS for a tighter lock. Check-in is still allowed, but will be flagged for supervisor review.`
+                    : 'You are outside the permitted geofence radius. Check-in is still allowed, but will be flagged for supervisor review.'}
                 </span>
               </div>
             )}
