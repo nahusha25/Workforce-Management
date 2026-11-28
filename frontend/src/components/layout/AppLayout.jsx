@@ -22,6 +22,8 @@ import {
   UserCircle,
   Boxes,
   Hammer,
+  Wallet,
+  Receipt,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -39,6 +41,7 @@ function getNavGroups(role) {
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
           { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
           { to: '/field/assets', label: 'My Tools', icon: Hammer },
+          { to: '/field/payslips', label: 'My Payslips', icon: Wallet },
         ],
       },
       {
@@ -67,6 +70,7 @@ function getNavGroups(role) {
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
           { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
           { to: '/field/assets', label: 'My Tools', icon: Hammer },
+          { to: '/field/payslips', label: 'My Payslips', icon: Wallet },
         ],
       },
       {
@@ -95,6 +99,13 @@ function getNavGroups(role) {
           { to: '/assets', label: 'Assets & Tools', icon: Hammer },
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
           { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
+        ],
+      },
+      {
+        label: 'Finance',
+        items: [
+          { to: '/payroll', label: 'Payroll', icon: Wallet },
+          { to: '/billing', label: 'Client Billing', icon: Receipt },
         ],
       },
       {
@@ -172,7 +183,7 @@ export function AppLayout({ children }) {
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex flex-col bg-[#0F172A] text-slate-300 border-r border-slate-800 shrink-0 transition-all duration-200 sticky top-0 h-screen z-30',
+          'hidden lg:flex print:hidden flex-col bg-[#0F172A] text-slate-300 border-r border-slate-800 shrink-0 transition-all duration-200 sticky top-0 h-screen z-30',
           collapsed ? 'w-[72px]' : 'w-64'
         )}
       >
@@ -277,9 +288,9 @@ export function AppLayout({ children }) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0 print:pb-0">
         {/* Sticky Header */}
-        <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -323,7 +334,7 @@ export function AppLayout({ children }) {
       {/* Mobile Bottom Tab Bar */}
       <nav
         className={cn(
-          'lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid items-center px-1',
+          'lg:hidden print:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid items-center px-1',
           mobileTabs.length === 2 ? 'grid-cols-3' : mobileTabs.length === 3 ? 'grid-cols-4' : 'grid-cols-5'
         )}
       >

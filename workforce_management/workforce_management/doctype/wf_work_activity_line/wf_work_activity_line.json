@@ -15,6 +15,7 @@
   "column_break_review",
   "review_status",
   "review_remarks",
+  "billed_invoice",
   "section_break_photos",
   "start_photo",
   "progress_photo",
@@ -94,6 +95,13 @@
    "fieldname": "review_remarks",
    "fieldtype": "Small Text",
    "label": "Review Remarks"
+  },
+  {
+   "fieldname": "billed_invoice",
+   "fieldtype": "Link",
+   "label": "Billed Invoice",
+   "options": "WF Client Invoice",
+   "read_only": 1
   },
   {
    "fieldname": "section_break_photos",

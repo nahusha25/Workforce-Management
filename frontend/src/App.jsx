@@ -21,6 +21,9 @@ import { EmployeesPage } from '@/pages/admin/EmployeesPage';
 import { InventoryPage } from '@/pages/inventory/InventoryPage';
 import { AssetsPage } from '@/pages/assets/AssetsPage';
 import { FieldAssetsPage } from '@/pages/field/FieldAssetsPage';
+import { PayrollPage } from '@/pages/finance/PayrollPage';
+import { BillingPage } from '@/pages/finance/BillingPage';
+import { FieldPayslipsPage } from '@/pages/field/FieldPayslipsPage';
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
@@ -49,11 +52,14 @@ function ProtectedRoutes() {
         <Route path="/field/attendance" element={<FieldAttendancePage />} />
         <Route path="/field/work-log" element={<FieldWorkLogPage />} />
         <Route path="/field/assets" element={<FieldAssetsPage />} />
+        <Route path="/field/payslips" element={<FieldPayslipsPage />} />
         <Route path="/supervisor/attendance" element={<SupervisorAttendancePage />} />
         <Route path="/supervisor/verification" element={<SupervisorVerificationQueuePage />} />
         <Route path="/supervisor/verification/:employee/:date" element={<EmployeeDayReviewPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/assets" element={<AssetsPage />} />
+        <Route path="/payroll" element={<PayrollPage />} />
+        <Route path="/billing" element={<BillingPage />} />
         <Route path="/admin" element={<AdminOverviewPage />} />
         <Route path="/admin/clients" element={<ClientsPage />} />
         <Route path="/admin/projects" element={<ProjectsPage />} />

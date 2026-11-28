@@ -37,6 +37,7 @@ const statusToneMap = {
   Approved: 'emerald',
   Completed: 'emerald',
   Paid: 'emerald',
+  'Partially Paid': 'amber',
   Regular: 'emerald',
   Open: 'indigo',
   Issued: 'indigo',

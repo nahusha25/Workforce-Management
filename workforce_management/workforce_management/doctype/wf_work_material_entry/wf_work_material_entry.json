@@ -17,7 +17,8 @@
   "bill_photo",
   "is_high_value",
   "review_status",
-  "review_remarks"
+  "review_remarks",
+  "reimbursed_payslip"
  ],
  "fields": [
   {
@@ -113,6 +114,13 @@
    "fieldname": "review_remarks",
    "fieldtype": "Small Text",
    "label": "Review Remarks"
+  },
+  {
+   "fieldname": "reimbursed_payslip",
+   "fieldtype": "Link",
+   "label": "Reimbursed Payslip",
+   "options": "WF Payslip",
+   "read_only": 1
   }
  ],
  "index_web_pages_for_search": 1,

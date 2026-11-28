@@ -1,0 +1,187 @@
+{
+ "actions": [],
+ "autoname": "WF-PS-.YYYY.-.#####",
+ "creation": "2026-11-28 12:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "payroll_run",
+  "employee",
+  "employee_name",
+  "period_start",
+  "period_end",
+  "pay_basis",
+  "pay_rate",
+  "column_break_work",
+  "days_worked",
+  "verified_days",
+  "total_hours",
+  "overtime_hours",
+  "base_pay",
+  "overtime_pay",
+  "local_purchase_reimbursement",
+  "bonus",
+  "deductions",
+  "net_pay",
+  "status",
+  "remarks",
+  "reimbursed_entries_json"
+ ],
+ "fields": [
+  {
+   "fieldname": "payroll_run",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Payroll Run",
+   "options": "WF Payroll Run",
+   "reqd": 1
+  },
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Employee",
+   "options": "WF Employee",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "employee.full_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "period_start",
+   "fieldtype": "Date",
+   "label": "Period Start",
+   "reqd": 1
+  },
+  {
+   "fieldname": "period_end",
+   "fieldtype": "Date",
+   "label": "Period End",
+   "reqd": 1
+  },
+  {
+   "fieldname": "pay_basis",
+   "fieldtype": "Select",
+   "label": "Pay Basis",
+   "options": "Hourly\nDaily\nMonthly",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "pay_rate",
+   "fieldtype": "Currency",
+   "label": "Pay Rate"
+  },
+  {
+   "fieldname": "column_break_work",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "days_worked",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Days Worked",
+   "precision": "2"
+  },
+  {
+   "default": "0",
+   "fieldname": "verified_days",
+   "fieldtype": "Int",
+   "label": "Verified Days"
+  },
+  {
+   "default": "0",
+   "fieldname": "total_hours",
+   "fieldtype": "Float",
+   "label": "Total Hours",
+   "precision": "2"
+  },
+  {
+   "default": "0",
+   "fieldname": "overtime_hours",
+   "fieldtype": "Float",
+   "label": "Overtime Hours",
+   "precision": "2"
+  },
+  {
+   "default": "0",
+   "fieldname": "base_pay",
+   "fieldtype": "Currency",
+   "label": "Base Pay"
+  },
+  {
+   "default": "0",
+   "fieldname": "overtime_pay",
+   "fieldtype": "Currency",
+   "label": "Overtime Pay"
+  },
+  {
+   "default": "0",
+   "fieldname": "local_purchase_reimbursement",
+   "fieldtype": "Currency",
+   "label": "Local Purchase Reimbursement"
+  },
+  {
+   "default": "0",
+   "fieldname": "bonus",
+   "fieldtype": "Currency",
+   "label": "Bonus"
+  },
+  {
+   "default": "0",
+   "fieldname": "deductions",
+   "fieldtype": "Currency",
+   "label": "Deductions"
+  },
+  {
+   "default": "0",
+   "fieldname": "net_pay",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Net Pay",
+   "read_only": 1
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Draft\nApproved\nPaid",
+   "reqd": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "reimbursed_entries_json",
+   "fieldtype": "Long Text",
+   "label": "Reimbursed Entries JSON"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-28 12:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Payslip",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"create": 1, "read": 1, "report": 1, "role": "Director", "write": 1},
+  {"read": 1, "role": "Field Employee"}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
