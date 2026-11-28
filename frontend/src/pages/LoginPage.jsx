@@ -75,7 +75,7 @@ export function LoginPage() {
       setOtpSent(true);
       setMaskedMobile(res.masked_mobile || mobile.trim());
       setDigits(['', '', '', '', '', '']);
-      setCountdown(res.cooldown || 60);
+      setCountdown(30);
       if (res.dev_otp) {
         setDevOtpHint(res.dev_otp);
         toast.info(`Dev Mode OTP: ${res.dev_otp}`, { duration: 10000 });

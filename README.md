@@ -9,7 +9,7 @@ A full-stack, role-based **Field Operations ERP & Workforce Management System** 
 - **Backend:** Frappe Framework v16 (Python), MariaDB, Redis Cache
 - **Frontend:** React 19, Vite 6, Tailwind CSS v4, Framer Motion, Recharts, Lucide Icons, Sonner
 - **Maps & Geofencing:** Leaflet (`react-leaflet`) + OpenStreetMap + Haversine distance verification
-- **Authentication:** Email/Password + Mobile 6-digit OTP (Dev Toast & Live SMS Gateways)
+- **Authentication:** Email/Password + Mobile 6-digit OTP (Dev OTP Toast)
 
 ---
 
@@ -26,7 +26,7 @@ A full-stack, role-based **Field Operations ERP & Workforce Management System** 
 | **Payroll & Reimbursements** | Automated payroll preview & run generation (`Daily` / `Hourly` / `Monthly`), `1.5x` overtime > 8h/day, approved Local Purchase reimbursements, Draft bonus/deduction adjustments, overlapping-period guard, CSV export, mobile **My Payslips** |
 | **Client Billing & Invoicing** | Consolidate unbilled verified measurements into GST (18%) client invoices, double-billing prevention, Draft → Issued → Partially Paid → Paid / Cancelled lifecycle, payment recording, printable Tax Invoice view |
 | **Executive Analytics** | Operations Command Center (`/admin`) with date/site filters, KPIs (attendance rate, billable output, spend, gross margin, AR), 14-day Recharts trend, Work Order progress bars, site financial breakdown, and actionable alerts |
-| **Live SMS OTP & Settings** | `/admin/settings` UI supporting `Dev Toast` (offline) and `Live SMS` via **Twilio**, **2Factor.in**, **MSG91**, and **Fast2SMS** with resend cooldown and max-attempt lockout |
+| **Mobile OTP Login** | Built-in 6-digit Dev OTP Toast login flow with 5-minute expiry and 5-attempt invalidation lockout |
 
 ---
 
@@ -36,7 +36,7 @@ A full-stack, role-based **Field Operations ERP & Workforce Management System** 
 - **Master Data:** `WF Client`, `WF Project`, `WF Project Site`, `WF Activity`, `WF Work Order`, `WF Material`, `WF Employee`, `WF Employee Site`
 - **Field & Verification:** `WF Attendance`, `WF Daily Work Log`, `WF Work Activity Line`, `WF Work Measurement`, `WF Work Material Entry`, `WF Verification Audit`
 - **Inventory & Assets:** `WF Site Stock`, `WF Material Movement`, `WF Asset`, `WF Asset Movement`
-- **Finance & Config:** `WF Payroll Run`, `WF Payslip`, `WF Client Invoice`, `WF Client Invoice Item`, `WF Settings`
+- **Finance:** `WF Payroll Run`, `WF Payslip`, `WF Client Invoice`, `WF Client Invoice Item`
 
 ### Backend APIs (`workforce_management/api/`)
 - `auth.py` — Email login, Mobile OTP request/verify, logout, profile
@@ -49,7 +49,6 @@ A full-stack, role-based **Field Operations ERP & Workforce Management System** 
 - `payroll.py` — Payroll preview, runs, adjustments, approvals, CSV export, `get_my_payslips`
 - `billing.py` — Billable work preview, GST invoice creation, payments, cancellation
 - `analytics.py` — Executive dashboard KPIs, 14-day trend, work order progress, site financials
-- `settings.py` — SMS gateway settings & test SMS dispatch (`services/sms.py`)
 
 ### Frontend Routes & RBAC Matrix
 
@@ -58,7 +57,7 @@ A full-stack, role-based **Field Operations ERP & Workforce Management System** 
 | `/field/attendance`, `/field/work-log`, `/field/assets`, `/field/payslips`, `/profile` | ✅ | ✅ | ✅ | ✅ |
 | `/supervisor/attendance`, `/supervisor/verification`, `/inventory`, `/assets` | ❌ | ✅ | ✅ | ✅ |
 | `/admin` (Command Center), `/payroll`, `/billing` | ❌ | ❌ | ✅ | ✅ |
-| `/admin/clients`, `/projects`, `/sites`, `/activities`, `/work-orders`, `/materials`, `/employees`, `/admin/settings` | ❌ | ❌ | Read-only | ✅ |
+| `/admin/clients`, `/projects`, `/sites`, `/activities`, `/work-orders`, `/materials`, `/employees` | ❌ | ❌ | Read-only | ✅ |
 
 ---
 
@@ -87,11 +86,10 @@ A full-stack, role-based **Field Operations ERP & Workforce Management System** 
 
 ---
 
-## Real SMS OTP Configuration (`/admin/settings`)
+## Mobile OTP Authentication (Dev OTP Toast)
 
-1. Sign in as an **Administrator** and open **SMS & App Settings** (`/admin/settings`).
-2. Keep **Dev Toast** enabled for offline/local development (OTPs are logged and returned as a toast hint).
-3. For production, switch **SMS Delivery Mode** to **Live SMS**, choose your provider (**Twilio**, **2Factor.in**, **MSG91**, or **Fast2SMS**), enter credentials, click **Save Settings**, and use **Send Test SMS** to verify delivery.
+1. On the login screen, switch to **Mobile + OTP** and enter any active employee's registered mobile number (e.g., `9999900002` for Site Supervisor).
+2. A 6-digit OTP is generated in Redis (5-minute expiry, 5-attempt lockout) and displayed directly in a **Dev Mode OTP** toast & banner for instant demo login.
 
 ---
 
@@ -103,6 +101,6 @@ Run end-to-end backend & RBAC verification scripts against your site:
 # Phase 5: Payroll, Billing, Analytics & Phase 3/4 Regression
 /path/to/frappe-bench/env/bin/python apps/workforce_management/verify_phase5.py
 
-# Phase 6: Non-Administrator Admin RBAC, Supervisor Restrictions & Live SMS OTP Security
-/path/to/frappe-bench/env/bin/python apps/workforce_management/verify_phase6.py
+# Phase 6: Non-Administrator Admin RBAC, Supervisor Restrictions & Dev OTP Toast Login
+bench --site <your-site> execute workforce_management.verify_phase6.run
 ```

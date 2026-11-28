@@ -1,9 +1,7 @@
 import re
 import secrets
-import time
 import frappe
 from workforce_management.api.master_data import get_current_user_context, _require_authenticated
-from workforce_management.services.sms import send_sms_otp
 
 
 def _normalize_mobile(mobile_number):
@@ -42,24 +40,6 @@ def _find_employee_by_mobile(mobile_number):
     return None
 
 
-def _get_otp_settings():
-    try:
-        doc = frappe.get_single("WF Settings")
-        return {
-            "doc": doc,
-            "sms_mode": doc.sms_mode or "Dev Toast",
-            "expiry_sec": max(60, int(doc.otp_expiry_minutes or 5) * 60),
-            "cooldown_sec": max(10, int(doc.otp_resend_cooldown_seconds or 60)),
-        }
-    except Exception:
-        return {
-            "doc": None,
-            "sms_mode": "Dev Toast",
-            "expiry_sec": 300,
-            "cooldown_sec": 60,
-        }
-
-
 @frappe.whitelist(allow_guest=True)
 def login_with_email(email, password):
     if not email or not password:
@@ -87,46 +67,24 @@ def request_mobile_otp(mobile_number):
     if emp.status != "Active":
         frappe.throw("Your employee account is inactive. Please contact an Administrator.")
 
-    cfg = _get_otp_settings()
     cache = frappe.cache()
-
-    cooldown_key = f"wf_otp_cooldown:{emp.name}"
-    cooldown_until = cache.get_value(cooldown_key, expires=True)
-    now_ts = int(time.time())
-    if cooldown_until and int(cooldown_until) > now_ts:
-        remaining = int(cooldown_until) - now_ts
-        frappe.throw(f"Please wait {remaining}s before requesting another OTP.")
-
-    rate_key = f"wf_otp_rate:{emp.name}"
-    attempts = int(cache.get_value(rate_key, expires=True) or 0)
-    if attempts >= 5:
-        frappe.throw("Too many OTP requests. Please wait a few minutes before trying again.")
-    cache.set_value(rate_key, attempts + 1, expires_in_sec=300)
-    cache.set_value(cooldown_key, now_ts + cfg["cooldown_sec"], expires_in_sec=cfg["cooldown_sec"])
-
     otp = f"{secrets.randbelow(1000000):06d}"
     cache.set_value(
         f"wf_otp:{emp.name}",
         {"otp": otp, "employee": emp.name, "mobile": mobile, "attempts": 0},
-        expires_in_sec=cfg["expiry_sec"],
+        expires_in_sec=300,
     )
-
-    res = {
-        "sent": True,
-        "mode": cfg["sms_mode"],
-        "expires_in": cfg["expiry_sec"],
-        "cooldown": cfg["cooldown_sec"],
-        "masked_mobile": _mask_mobile(mobile),
-    }
-
-    if cfg["sms_mode"] == "Live SMS":
-        send_sms_otp(mobile, otp, settings=cfg["doc"])
-        return res
 
     print(f"[Workforce OTP] {emp.employee_code} ({mobile}) -> {otp}")
     frappe.logger("workforce_management").info(f"Dev OTP for {emp.employee_code} ({mobile}): {otp}")
-    res["dev_otp"] = otp
-    return res
+
+    return {
+        "sent": True,
+        "mode": "Dev Toast",
+        "expires_in": 300,
+        "masked_mobile": _mask_mobile(mobile),
+        "dev_otp": otp,
+    }
 
 
 @frappe.whitelist(allow_guest=True)
