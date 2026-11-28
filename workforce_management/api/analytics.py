@@ -1,6 +1,286 @@
 import frappe
 from frappe.utils import add_days, flt, getdate, nowdate
+from workforce_management.api.master_data import _require_authenticated
 from workforce_management.api.payroll import _require_finance_access
+
+
+def _get_user_scope():
+    """Return (is_admin_or_director, is_supervisor, emp_name, assigned_sites) for current user."""
+    _require_authenticated()
+    user = frappe.session.user
+    roles = set(frappe.get_roles(user))
+    is_admin_or_director = user == "Administrator" or bool(
+        roles & {"Administrator", "System Manager", "Director"}
+    )
+    is_supervisor = (not is_admin_or_director) and ("Supervisor" in roles)
+    emp_name = frappe.db.get_value("WF Employee", {"user": user}, "name")
+    assigned_sites = []
+    if emp_name:
+        assigned_sites = frappe.get_all(
+            "WF Employee Site", filters={"parent": emp_name}, pluck="site"
+        )
+    return is_admin_or_director, is_supervisor, emp_name, assigned_sites
+
+
+@frappe.whitelist()
+def get_sidebar_badges():
+    """Return role-aware action badge counts for the sidebar navigation."""
+    is_admin_or_director, is_supervisor, _emp_name, assigned_sites = _get_user_scope()
+
+    if not is_admin_or_director and not is_supervisor:
+        return {
+            "pending_verifications": 0,
+            "low_stock_items": 0,
+            "unpaid_invoices": 0,
+        }
+
+    if is_supervisor and not assigned_sites:
+        return {
+            "pending_verifications": 0,
+            "low_stock_items": 0,
+            "unpaid_invoices": 0,
+        }
+
+    verif_filters = {
+        "day_verified": 0,
+        "status": ["in", ["Submitted", "Correction Required"]],
+    }
+    stock_filters = {"is_low_stock": 1}
+
+    if is_supervisor:
+        verif_filters["site"] = ["in", assigned_sites]
+        stock_filters["site"] = ["in", assigned_sites]
+
+    pending_verifications = frappe.db.count("WF Daily Work Log", filters=verif_filters)
+    low_stock_items = frappe.db.count("WF Site Stock", filters=stock_filters)
+
+    unpaid_invoices = 0
+    if is_admin_or_director:
+        unpaid_invoices = frappe.db.count(
+            "WF Client Invoice",
+            filters={"status": ["in", ["Issued", "Partially Paid"]], "balance_due": [">", 0]},
+        )
+
+    return {
+        "pending_verifications": int(pending_verifications or 0),
+        "low_stock_items": int(low_stock_items or 0),
+        "unpaid_invoices": int(unpaid_invoices or 0),
+    }
+
+
+@frappe.whitelist()
+def global_search(query=""):
+    """Role-aware global search across permitted Employees, Sites, Work Orders, Assets & Invoices."""
+    is_admin_or_director, is_supervisor, emp_name, assigned_sites = _get_user_scope()
+    q = (query or "").strip()
+    if len(q) < 2:
+        return {"results": []}
+
+    like_q = f"%{q}%"
+    results = []
+
+    if is_admin_or_director:
+        employees = frappe.get_all(
+            "WF Employee",
+            or_filters=[
+                ["full_name", "like", like_q],
+                ["employee_code", "like", like_q],
+                ["mobile_number", "like", like_q],
+            ],
+            fields=["name", "full_name", "employee_code", "system_role", "status"],
+            limit=5,
+        )
+        for e in employees:
+            results.append(
+                {
+                    "type": "employee",
+                    "id": e["name"],
+                    "title": e["full_name"],
+                    "subtitle": f"{e['employee_code']} · {e['system_role']} ({e['status']})",
+                    "route": "/admin/employees",
+                }
+            )
+
+        sites = frappe.get_all(
+            "WF Project Site",
+            or_filters=[
+                ["site_name", "like", like_q],
+                ["name", "like", like_q],
+                ["project", "like", like_q],
+            ],
+            fields=["name", "site_name", "project", "status"],
+            limit=4,
+        )
+        for s in sites:
+            results.append(
+                {
+                    "type": "site",
+                    "id": s["name"],
+                    "title": s["site_name"] or s["name"],
+                    "subtitle": f"{s['project'] or 'Site'} · {s['status']}",
+                    "route": "/admin/sites",
+                }
+            )
+
+        work_orders = frappe.get_all(
+            "WF Work Order",
+            or_filters=[
+                ["work_order_title", "like", like_q],
+                ["name", "like", like_q],
+                ["site", "like", like_q],
+            ],
+            fields=["name", "work_order_title", "site", "status"],
+            limit=4,
+        )
+        for wo in work_orders:
+            results.append(
+                {
+                    "type": "work_order",
+                    "id": wo["name"],
+                    "title": wo["work_order_title"] or wo["name"],
+                    "subtitle": f"{wo['name']} · {wo['site']} ({wo['status']})",
+                    "route": "/admin/work-orders",
+                }
+            )
+
+        assets = frappe.get_all(
+            "WF Asset",
+            or_filters=[
+                ["asset_name", "like", like_q],
+                ["asset_code", "like", like_q],
+                ["serial_number", "like", like_q],
+            ],
+            fields=["name", "asset_code", "asset_name", "current_status"],
+            limit=4,
+        )
+        for a in assets:
+            results.append(
+                {
+                    "type": "asset",
+                    "id": a["name"],
+                    "title": a["asset_name"],
+                    "subtitle": f"{a['asset_code']} · {a['current_status']}",
+                    "route": "/assets",
+                }
+            )
+
+        invoices = frappe.get_all(
+            "WF Client Invoice",
+            or_filters=[
+                ["invoice_number", "like", like_q],
+                ["client", "like", like_q],
+                ["project", "like", like_q],
+            ],
+            fields=["name", "invoice_number", "client", "status", "grand_total"],
+            limit=4,
+        )
+        for inv in invoices:
+            results.append(
+                {
+                    "type": "invoice",
+                    "id": inv["name"],
+                    "title": inv["invoice_number"] or inv["name"],
+                    "subtitle": f"{inv['client']} · {inv['status']}",
+                    "route": "/billing",
+                }
+            )
+
+    elif is_supervisor:
+        if assigned_sites:
+            sites = frappe.get_all(
+                "WF Project Site",
+                filters={"name": ["in", assigned_sites]},
+                or_filters=[
+                    ["site_name", "like", like_q],
+                    ["name", "like", like_q],
+                ],
+                fields=["name", "site_name", "status"],
+                limit=4,
+            )
+            for s in sites:
+                results.append(
+                    {
+                        "type": "site",
+                        "id": s["name"],
+                        "title": s["site_name"] or s["name"],
+                        "subtitle": f"Assigned Site · {s['status']}",
+                        "route": "/inventory",
+                    }
+                )
+
+            site_emp_names = frappe.get_all(
+                "WF Employee Site",
+                filters={"site": ["in", assigned_sites]},
+                pluck="parent",
+            )
+            if site_emp_names:
+                employees = frappe.get_all(
+                    "WF Employee",
+                    filters={"name": ["in", list(set(site_emp_names))], "status": "Active"},
+                    or_filters=[
+                        ["full_name", "like", like_q],
+                        ["employee_code", "like", like_q],
+                    ],
+                    fields=["name", "full_name", "employee_code", "system_role"],
+                    limit=4,
+                )
+                for e in employees:
+                    results.append(
+                        {
+                            "type": "employee",
+                            "id": e["name"],
+                            "title": e["full_name"],
+                            "subtitle": f"{e['employee_code']} · {e['system_role']}",
+                            "route": "/supervisor/attendance",
+                        }
+                    )
+
+            assets = frappe.get_all(
+                "WF Asset",
+                filters={"current_site": ["in", assigned_sites]},
+                or_filters=[
+                    ["asset_name", "like", like_q],
+                    ["asset_code", "like", like_q],
+                ],
+                fields=["name", "asset_code", "asset_name", "current_status"],
+                limit=4,
+            )
+            for a in assets:
+                results.append(
+                    {
+                        "type": "asset",
+                        "id": a["name"],
+                        "title": a["asset_name"],
+                        "subtitle": f"{a['asset_code']} · {a['current_status']}",
+                        "route": "/assets",
+                    }
+                )
+
+    else:
+        # Field Employee: only their own assigned assets
+        if emp_name:
+            assets = frappe.get_all(
+                "WF Asset",
+                filters={"assigned_employee": emp_name},
+                or_filters=[
+                    ["asset_name", "like", like_q],
+                    ["asset_code", "like", like_q],
+                ],
+                fields=["name", "asset_code", "asset_name", "current_status"],
+                limit=5,
+            )
+            for a in assets:
+                results.append(
+                    {
+                        "type": "asset",
+                        "id": a["name"],
+                        "title": a["asset_name"],
+                        "subtitle": f"{a['asset_code']} · {a['current_status']}",
+                        "route": "/field/assets",
+                    }
+                )
+
+    return {"results": results[:15]}
 
 
 @frappe.whitelist()

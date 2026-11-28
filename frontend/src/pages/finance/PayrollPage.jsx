@@ -12,21 +12,21 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { formatINR } from '@/lib/utils';
 import {
   Button,
   Card,
   DataTable,
+  EmployeeAvatar,
   FormField,
   Input,
+  KpiCardSkeleton,
   Select,
   SlideOverDrawer,
   StatCard,
   StatusBadge,
   Textarea,
 } from '@/components/ui';
-
-const formatINR = (val) =>
-  `₹${Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function PayrollPage() {
   const [runs, setRuns] = useState([]);
@@ -216,45 +216,48 @@ export function PayrollPage() {
   const columns = [
     {
       key: 'name',
-      label: 'Run ID',
-      render: (r) => <span className="font-mono-num font-semibold text-indigo-600">{r.name}</span>,
+      header: 'Run ID',
+      render: (r) => <span className="font-mono-num tabular-nums font-semibold text-indigo-600 whitespace-nowrap">{r.name}</span>,
     },
     {
       key: 'period',
-      label: 'Period',
+      header: 'Period',
       render: (r) => (
-        <span className="font-mono-num text-xs text-slate-700">
+        <span className="font-mono-num tabular-nums text-xs text-slate-700 whitespace-nowrap">
           {r.period_start} → {r.period_end}
         </span>
       ),
     },
     {
       key: 'project_site',
-      label: 'Site',
-      render: (r) => <span className="text-slate-600">{r.project_site || 'All Sites'}</span>,
+      header: 'Site',
+      render: (r) => <span className="text-slate-600 whitespace-nowrap">{r.project_site || 'All Sites'}</span>,
     },
     {
       key: 'total_employees',
-      label: 'Staff',
-      render: (r) => <span className="font-mono-num">{r.total_employees}</span>,
+      header: 'Staff',
+      align: 'right',
+      render: (r) => <span className="font-mono-num tabular-nums">{r.total_employees}</span>,
     },
     {
       key: 'total_reimbursements',
-      label: 'Reimbursements',
+      header: 'Reimbursements',
+      align: 'right',
       render: (r) => (
-        <span className="font-mono-num text-amber-700">{formatINR(r.total_reimbursements)}</span>
+        <span className="font-mono-num tabular-nums text-amber-700 whitespace-nowrap">{formatINR(r.total_reimbursements)}</span>
       ),
     },
     {
       key: 'net_payable',
-      label: 'Net Payable',
+      header: 'Net Payable',
+      align: 'right',
       render: (r) => (
-        <span className="font-mono-num font-semibold text-slate-900">{formatINR(r.net_payable)}</span>
+        <span className="font-mono-num tabular-nums font-semibold text-slate-900 whitespace-nowrap">{formatINR(r.net_payable)}</span>
       ),
     },
     {
       key: 'status',
-      label: 'Status',
+      header: 'Status',
       render: (r) => <StatusBadge status={r.status} />,
     },
   ];
@@ -282,36 +285,40 @@ export function PayrollPage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Payroll Runs"
-          value={summary.total_runs ?? 0}
-          subtext="Total generated cycles"
-          icon={Wallet}
-          tone="indigo"
-        />
-        <StatCard
-          label="Total Net Payable"
-          value={formatINR(summary.total_net_payable)}
-          subtext="Draft & Approved runs"
-          icon={IndianRupee}
-          tone="amber"
-        />
-        <StatCard
-          label="Pending Reimbursements"
-          value={formatINR(summary.pending_reimbursements)}
-          subtext="Approved local purchases"
-          icon={Receipt}
-          tone="rose"
-        />
-        <StatCard
-          label="Total Paid Out"
-          value={formatINR(summary.total_paid_out)}
-          subtext="Disbursed payroll runs"
-          icon={Banknote}
-          tone="emerald"
-        />
-      </div>
+      {loading && runs.length === 0 ? (
+        <KpiCardSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Payroll Runs"
+            value={summary.total_runs ?? 0}
+            subtext="Total generated cycles"
+            icon={Wallet}
+            tone="indigo"
+          />
+          <StatCard
+            label="Total Net Payable"
+            value={formatINR(summary.total_net_payable)}
+            subtext="Draft & Approved runs"
+            icon={IndianRupee}
+            tone="amber"
+          />
+          <StatCard
+            label="Pending Reimbursements"
+            value={formatINR(summary.pending_reimbursements)}
+            subtext="Approved local purchases"
+            icon={Receipt}
+            tone="rose"
+          />
+          <StatCard
+            label="Total Paid Out"
+            value={formatINR(summary.total_paid_out)}
+            subtext="Disbursed payroll runs"
+            icon={Banknote}
+            tone="emerald"
+          />
+        </div>
+      )}
 
       {/* Runs Table */}
       <DataTable
@@ -530,12 +537,15 @@ export function PayrollPage() {
                 return (
                   <Card key={ps.name} className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900">{ps.employee_name}</p>
-                        <p className="text-xs text-slate-500 font-mono-num">
-                          {ps.name} · {ps.pay_basis} @ {formatINR(ps.pay_rate)} · {ps.days_worked}d
-                          ({ps.total_hours}h, OT {ps.overtime_hours}h)
-                        </p>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <EmployeeAvatar name={ps.employee_name} role="Field Employee" size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-slate-900 truncate">{ps.employee_name}</p>
+                          <p className="text-xs text-slate-500 font-mono-num tabular-nums truncate">
+                            {ps.name} · {ps.pay_basis} @ {formatINR(ps.pay_rate)} · {ps.days_worked}d
+                            ({ps.total_hours}h, OT {ps.overtime_hours}h)
+                          </p>
+                        </div>
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-bold text-indigo-700 font-mono-num">

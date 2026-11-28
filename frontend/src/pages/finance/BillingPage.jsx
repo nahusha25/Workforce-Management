@@ -11,20 +11,19 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { formatINR } from '@/lib/utils';
 import {
   Button,
   DataTable,
   FormField,
   Input,
+  KpiCardSkeleton,
   Select,
   SlideOverDrawer,
   StatCard,
   StatusBadge,
   Textarea,
 } from '@/components/ui';
-
-const formatINR = (val) =>
-  `₹${Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function BillingPage() {
   const [invoices, setInvoices] = useState([]);
@@ -216,41 +215,43 @@ export function BillingPage() {
   const columns = [
     {
       key: 'invoice_number',
-      label: 'Invoice #',
+      header: 'Invoice #',
       render: (r) => (
-        <span className="font-mono-num font-semibold text-indigo-600">{r.invoice_number}</span>
+        <span className="font-mono-num tabular-nums font-semibold text-indigo-600 whitespace-nowrap">{r.invoice_number}</span>
       ),
     },
-    { key: 'client', label: 'Client' },
-    { key: 'project', label: 'Project' },
+    { key: 'client', header: 'Client' },
+    { key: 'project', header: 'Project' },
     {
       key: 'period',
-      label: 'Billing Period',
+      header: 'Billing Period',
       render: (r) => (
-        <span className="font-mono-num text-xs text-slate-600">
+        <span className="font-mono-num tabular-nums text-xs text-slate-600 whitespace-nowrap">
           {r.billing_start} → {r.billing_end}
         </span>
       ),
     },
     {
       key: 'grand_total',
-      label: 'Grand Total',
+      header: 'Grand Total',
+      align: 'right',
       render: (r) => (
-        <span className="font-mono-num font-semibold text-slate-900">
+        <span className="font-mono-num tabular-nums font-semibold text-slate-900 whitespace-nowrap">
           {formatINR(r.grand_total)}
         </span>
       ),
     },
     {
       key: 'balance_due',
-      label: 'Balance Due',
+      header: 'Balance Due',
+      align: 'right',
       render: (r) => (
-        <span className="font-mono-num text-amber-700">{formatINR(r.balance_due)}</span>
+        <span className="font-mono-num tabular-nums text-amber-700 whitespace-nowrap">{formatINR(r.balance_due)}</span>
       ),
     },
     {
       key: 'status',
-      label: 'Status',
+      header: 'Status',
       render: (r) => <StatusBadge status={r.status} />,
     },
   ];
@@ -281,36 +282,42 @@ export function BillingPage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
-        <StatCard
-          label="Total Invoiced"
-          value={formatINR(summary.total_invoiced)}
-          subtext="Active GST invoices"
-          icon={Receipt}
-          tone="indigo"
-        />
-        <StatCard
-          label="Collected"
-          value={formatINR(summary.total_collected)}
-          subtext="Payments received"
-          icon={CheckCircle2}
-          tone="emerald"
-        />
-        <StatCard
-          label="Outstanding Balance"
-          value={formatINR(summary.outstanding_balance)}
-          subtext="Issued & partially paid"
-          icon={IndianRupee}
-          tone="amber"
-        />
-        <StatCard
-          label="Unbilled Verified Work"
-          value={formatINR(summary.unbilled_verified_work)}
-          subtext="Ready to invoice"
-          icon={CreditCard}
-          tone="rose"
-        />
-      </div>
+      {loading && invoices.length === 0 ? (
+        <div className="print:hidden">
+          <KpiCardSkeleton count={4} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
+          <StatCard
+            label="Total Invoiced"
+            value={formatINR(summary.total_invoiced)}
+            subtext="Active GST invoices"
+            icon={Receipt}
+            tone="indigo"
+          />
+          <StatCard
+            label="Collected"
+            value={formatINR(summary.total_collected)}
+            subtext="Payments received"
+            icon={CheckCircle2}
+            tone="emerald"
+          />
+          <StatCard
+            label="Outstanding Balance"
+            value={formatINR(summary.outstanding_balance)}
+            subtext="Issued & partially paid"
+            icon={IndianRupee}
+            tone="amber"
+          />
+          <StatCard
+            label="Unbilled Verified Work"
+            value={formatINR(summary.unbilled_verified_work)}
+            subtext="Ready to invoice"
+            icon={CreditCard}
+            tone="rose"
+          />
+        </div>
+      )}
 
       {/* Invoices Table */}
       <div className="print:hidden">

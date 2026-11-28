@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Users, Plus, Pencil, Trash2, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn, formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
   DataTable,
+  EmployeeAvatar,
   FormField,
   Input,
   Select,
@@ -148,9 +149,12 @@ export function EmployeesPage() {
       key: 'full_name',
       header: 'Employee',
       render: (r) => (
-        <div>
-          <p className="font-semibold text-slate-900">{r.full_name}</p>
-          <p className="text-xs text-slate-400 font-mono-num">{r.mobile_number}</p>
+        <div className="flex items-center gap-3 min-w-[180px]">
+          <EmployeeAvatar name={r.full_name} role={r.system_role} size="sm" />
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-900 truncate">{r.full_name}</p>
+            <p className="text-xs text-slate-400 font-mono-num tabular-nums truncate">{r.mobile_number}</p>
+          </div>
         </div>
       ),
     },
@@ -169,8 +173,8 @@ export function EmployeesPage() {
       header: 'Pay Rate',
       align: 'right',
       render: (r) => (
-        <span className="font-mono-num text-xs font-semibold text-slate-800">
-          {formatCurrency(r.pay_rate)} <span className="text-slate-400 font-normal">/ {r.pay_basis}</span>
+        <span className="font-mono-num tabular-nums text-xs font-semibold text-slate-800 whitespace-nowrap">
+          {formatINR(r.pay_rate)} <span className="text-slate-400 font-normal">/ {r.pay_basis}</span>
         </span>
       ),
     },

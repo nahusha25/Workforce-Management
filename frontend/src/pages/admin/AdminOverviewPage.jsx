@@ -30,19 +30,17 @@ import {
   Tooltip,
 } from 'recharts';
 import { callMethod } from '@/lib/api';
+import { formatINR } from '@/lib/utils';
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   StatCard,
-  CardSkeleton,
+  KpiCardSkeleton,
   Badge,
   Button,
 } from '@/components/ui';
-
-const formatINR = (val) =>
-  `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
 function defaultStartDate() {
   const d = new Date();
@@ -208,12 +206,7 @@ export function AdminOverviewPage() {
 
       {/* Executive KPIs */}
       {loading && !execData ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
+        <KpiCardSkeleton count={4} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
@@ -222,25 +215,27 @@ export function AdminOverviewPage() {
             subtext={`${kpis.today_attendance_count ?? 0} of ${kpis.active_employees ?? 0} active staff`}
             icon={UsersRound}
             tone="indigo"
+            progressPct={kpis.today_attendance_rate ?? 0}
+            progressLabel="Checked in"
           />
           <StatCard
             label="Verified Billable Output"
-            value={formatINR(kpis.verified_billable_value)}
+            value={formatINR(kpis.verified_billable_value, 0)}
             subtext={`${kpis.pending_verifications ?? 0} pending verifications`}
             icon={IndianRupee}
             tone="emerald"
           />
           <StatCard
             label="Total Spend & Reimbursements"
-            value={formatINR((kpis.material_spend || 0) + (kpis.payroll_cost || 0))}
-            subtext={`Mat: ${formatINR(kpis.material_spend)} · Pay: ${formatINR(kpis.payroll_cost)}`}
+            value={formatINR((kpis.material_spend || 0) + (kpis.payroll_cost || 0), 0)}
+            subtext={`Mat: ${formatINR(kpis.material_spend, 0)} · Pay: ${formatINR(kpis.payroll_cost, 0)}`}
             icon={Package}
             tone="amber"
           />
           <StatCard
             label="Est. Gross Margin"
-            value={formatINR(kpis.estimated_gross_margin)}
-            subtext={`${kpis.estimated_margin_pct ?? 0}% margin · AR: ${formatINR(kpis.outstanding_receivables)}`}
+            value={formatINR(kpis.estimated_gross_margin, 0)}
+            subtext={`${kpis.estimated_margin_pct ?? 0}% margin · AR: ${formatINR(kpis.outstanding_receivables, 0)}`}
             icon={TrendingUp}
             tone={(kpis.estimated_gross_margin || 0) >= 0 ? 'emerald' : 'rose'}
           />
@@ -429,8 +424,8 @@ export function AdminOverviewPage() {
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-y border-slate-200 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
+              <tr className="border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
                 <th className="py-2.5 px-4">Project Site</th>
                 <th className="py-2.5 px-4 text-right">Billable Value</th>
                 <th className="py-2.5 px-4 text-right">Material Spend</th>
@@ -447,23 +442,23 @@ export function AdminOverviewPage() {
                 </tr>
               ) : (
                 siteFinancials.map((sf) => (
-                  <tr key={sf.site} className="hover:bg-slate-50/60">
-                    <td className="py-3 px-4 font-medium text-slate-900">{sf.site_name || sf.site}</td>
-                    <td className="py-3 px-4 text-right font-mono-num text-slate-700">
-                      {formatINR(sf.billable_value)}
+                  <tr key={sf.site} className="hover:bg-slate-50/90 transition-colors">
+                    <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">{sf.site_name || sf.site}</td>
+                    <td className="py-3 px-4 text-right font-mono-num tabular-nums text-slate-700 whitespace-nowrap">
+                      {formatINR(sf.billable_value, 0)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono-num text-amber-700">
-                      {formatINR(sf.material_spend)}
+                    <td className="py-3 px-4 text-right font-mono-num tabular-nums text-amber-700 whitespace-nowrap">
+                      {formatINR(sf.material_spend, 0)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono-num text-slate-700">
-                      {formatINR(sf.payroll_cost)}
+                    <td className="py-3 px-4 text-right font-mono-num tabular-nums text-slate-700 whitespace-nowrap">
+                      {formatINR(sf.payroll_cost, 0)}
                     </td>
                     <td
-                      className={`py-3 px-4 text-right font-mono-num font-semibold ${
+                      className={`py-3 px-4 text-right font-mono-num tabular-nums font-semibold whitespace-nowrap ${
                         sf.margin >= 0 ? 'text-emerald-600' : 'text-rose-600'
                       }`}
                     >
-                      {formatINR(sf.margin)}
+                      {formatINR(sf.margin, 0)}
                     </td>
                   </tr>
                 ))

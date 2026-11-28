@@ -11,11 +11,14 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
   DataTable,
+  EmployeeAvatar,
   Input,
+  KpiCardSkeleton,
   Select,
   StatCard,
   StatusBadge,
@@ -58,23 +61,26 @@ export function SupervisorVerificationQueuePage() {
   const columns = [
     {
       key: 'employee_name',
-      label: 'Employee',
+      header: 'Employee',
       render: (row) => (
-        <div>
-          <p className="font-semibold text-slate-900">{row.employee_name}</p>
-          <p className="text-xs font-mono-num text-slate-500">
-            {row.employee_code} {row.trade_roles ? `• ${row.trade_roles}` : ''}
-          </p>
+        <div className="flex items-center gap-3 min-w-[180px]">
+          <EmployeeAvatar name={row.employee_name} role="Field Employee" size="sm" />
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-900 truncate">{row.employee_name}</p>
+            <p className="text-xs font-mono-num tabular-nums text-slate-500 truncate">
+              {row.employee_code} {row.trade_roles ? `• ${row.trade_roles}` : ''}
+            </p>
+          </div>
         </div>
       ),
     },
     {
       key: 'site_name',
-      label: 'Site & Attendance',
+      header: 'Site & Attendance',
       render: (row) => (
         <div className="space-y-1">
-          <p className="text-xs font-medium text-slate-800">{row.site_name || '—'}</p>
-          <div className="flex items-center gap-1.5">
+          <p className="text-xs font-medium text-slate-800 whitespace-nowrap">{row.site_name || '—'}</p>
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
             <Badge
               tone={
                 row.attendance_status === 'Checked Out'
@@ -88,7 +94,7 @@ export function SupervisorVerificationQueuePage() {
               {row.attendance_status}
             </Badge>
             {row.working_hours > 0 && (
-              <span className="text-xs font-mono-num text-slate-500">{row.working_hours}h</span>
+              <span className="text-xs font-mono-num tabular-nums text-slate-500">{row.working_hours}h</span>
             )}
           </div>
         </div>
@@ -96,9 +102,9 @@ export function SupervisorVerificationQueuePage() {
     },
     {
       key: 'activity_count',
-      label: 'Work & Photos',
+      header: 'Work & Photos',
       render: (row) => (
-        <div className="text-xs font-mono-num text-slate-700 space-y-0.5">
+        <div className="text-xs font-mono-num tabular-nums text-slate-700 space-y-0.5 whitespace-nowrap">
           <p>{row.activity_count} activities</p>
           <p className="text-slate-500">{row.photo_count} photos</p>
         </div>
@@ -106,16 +112,17 @@ export function SupervisorVerificationQueuePage() {
     },
     {
       key: 'total_material_cost',
-      label: 'Material Spend',
+      header: 'Material Spend',
+      align: 'right',
       render: (row) => (
-        <span className="font-mono-num text-xs font-semibold text-slate-900">
-          &#8377;{Number(row.total_material_cost || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+        <span className="font-mono-num tabular-nums text-xs font-semibold text-slate-900 whitespace-nowrap">
+          {formatINR(row.total_material_cost)}
         </span>
       ),
     },
     {
       key: 'log_status',
-      label: 'Status & Flags',
+      header: 'Status & Flags',
       render: (row) => (
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusBadge status={row.log_status} />
@@ -139,12 +146,13 @@ export function SupervisorVerificationQueuePage() {
     },
     {
       key: 'actions',
-      label: '',
-      className: 'text-right',
+      header: '',
+      align: 'right',
       render: (row) => (
         <Button
           size="sm"
           variant={row.daily_work_log ? 'primary' : 'secondary'}
+          className="whitespace-nowrap"
           iconRight={ChevronRight}
           onClick={() => navigate(`/supervisor/verification/${encodeURIComponent(row.employee)}/${date}`)}
         >
@@ -181,36 +189,46 @@ export function SupervisorVerificationQueuePage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Employees Logged"
-          value={`${summary.employees_logged || 0} / ${summary.total_employees || 0}`}
-          subtext={`${summary.verified_days || 0} day(s) verified`}
-          icon={Users}
-          tone="indigo"
-        />
-        <StatCard
-          title="Pending Reviews"
-          value={summary.pending_reviews || 0}
-          subtext="Awaiting day verification"
-          icon={AlertTriangle}
-          tone="amber"
-        />
-        <StatCard
-          title="Total Photos"
-          value={summary.total_photos || 0}
-          subtext="Start, progress, end & bills"
-          icon={Camera}
-          tone="emerald"
-        />
-        <StatCard
-          title="Material Spend"
-          value={`₹${Number(summary.total_material_spend || 0).toLocaleString('en-IN')}`}
-          subtext="Site stock + local purchases"
-          icon={IndianRupee}
-          tone="slate"
-        />
-      </div>
+      {loading && records.length === 0 ? (
+        <KpiCardSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Employees Logged"
+            value={`${summary.employees_logged || 0} / ${summary.total_employees || 0}`}
+            subtext={`${summary.verified_days || 0} day(s) verified`}
+            icon={Users}
+            tone="indigo"
+            progressPct={
+              summary.total_employees
+                ? ((summary.verified_days || 0) / summary.total_employees) * 100
+                : 0
+            }
+            progressLabel="Verified"
+          />
+          <StatCard
+            label="Pending Reviews"
+            value={summary.pending_reviews || 0}
+            subtext="Awaiting day verification"
+            icon={AlertTriangle}
+            tone="amber"
+          />
+          <StatCard
+            label="Total Photos"
+            value={summary.total_photos || 0}
+            subtext="Start, progress, end & bills"
+            icon={Camera}
+            tone="emerald"
+          />
+          <StatCard
+            label="Material Spend"
+            value={formatINR(summary.total_material_spend, 0)}
+            subtext="Site stock + local purchases"
+            icon={IndianRupee}
+            tone="slate"
+          />
+        </div>
+      )}
 
       <DataTable
         columns={columns}

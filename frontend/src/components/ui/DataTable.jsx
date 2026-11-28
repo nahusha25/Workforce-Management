@@ -102,8 +102,8 @@ export function DataTable({
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70">
+            <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
+              <tr className="border-b border-slate-200">
                 {columns.map((col) => (
                   <th
                     key={col.key}
@@ -113,7 +113,7 @@ export function DataTable({
                       col.className
                     )}
                   >
-                    {col.header}
+                    {col.header || col.label}
                   </th>
                 ))}
               </tr>
@@ -124,7 +124,7 @@ export function DataTable({
                   key={row.name || row.id || idx}
                   onClick={() => onRowClick?.(row)}
                   className={cn(
-                    'transition-colors hover:bg-slate-50/80',
+                    'transition-colors hover:bg-slate-50/90',
                     onRowClick && 'cursor-pointer'
                   )}
                 >

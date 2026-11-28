@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
@@ -24,10 +24,13 @@ import {
   Hammer,
   Wallet,
   Receipt,
+  Search,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { callMethod } from '@/lib/api';
 import { useAuth } from '@/components/auth/AuthContext';
 import { Badge } from '@/components/ui';
+import { CommandPalette } from '@/components/CommandPalette';
 
 function getNavGroups(role) {
   const isAdminOrDirector = role === 'Administrator' || role === 'Director';
@@ -158,6 +161,12 @@ function getMobileTabs(role) {
 export function AppLayout({ children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [badges, setBadges] = useState({
+    pending_verifications: 0,
+    low_stock_items: 0,
+    unpaid_invoices: 0,
+  });
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -166,10 +175,62 @@ export function AppLayout({ children }) {
   const navGroups = useMemo(() => getNavGroups(role), [role]);
   const mobileTabs = useMemo(() => getMobileTabs(role), [role]);
 
-  const allNavItems = navGroups.flatMap((g) => g.items);
+  const allNavItems = useMemo(
+    () => navGroups.flatMap((g) => g.items.map((i) => ({ ...i, groupLabel: g.label }))),
+    [navGroups]
+  );
   const currentNav =
     allNavItems.find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to))) ||
     allNavItems[0];
+
+  const fetchBadges = useCallback(async () => {
+    if (!user?.user || role === 'Field Employee') return;
+    try {
+      const res = await callMethod('workforce_management.api.analytics.get_sidebar_badges');
+      if (res) {
+        setBadges({
+          pending_verifications: Number(res.pending_verifications || 0),
+          low_stock_items: Number(res.low_stock_items || 0),
+          unpaid_invoices: Number(res.unpaid_invoices || 0),
+        });
+      }
+    } catch {
+      // silent background refresh
+    }
+  }, [user?.user, role]);
+
+  useEffect(() => {
+    fetchBadges();
+    const interval = setInterval(fetchBadges, 60000);
+    const onFocus = () => fetchBadges();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [fetchBadges, location.pathname]);
+
+  const getItemBadge = (to) => {
+    if (to === '/supervisor/verification' && badges.pending_verifications > 0) {
+      return {
+        count: badges.pending_verifications,
+        cls: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
+      };
+    }
+    if (to === '/inventory' && badges.low_stock_items > 0) {
+      return {
+        count: badges.low_stock_items,
+        cls: 'bg-rose-500/20 text-rose-300 border-rose-400/30',
+      };
+    }
+    if (to === '/billing' && badges.unpaid_invoices > 0) {
+      return {
+        count: badges.unpaid_invoices,
+        cls: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/30',
+      };
+    }
+    return null;
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -209,7 +270,7 @@ export function AppLayout({ children }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
+        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6 sidebar-scroll">
           {navGroups.map((group) => (
             <div key={group.label}>
               {!collapsed && (
@@ -220,6 +281,7 @@ export function AppLayout({ children }) {
               <div className="space-y-1">
                 {group.items.map((item) => {
                   const Icon = item.icon;
+                  const itemBadge = getItemBadge(item.to);
                   return (
                     <NavLink
                       key={item.to}
@@ -237,7 +299,17 @@ export function AppLayout({ children }) {
                       }
                     >
                       <Icon className="h-4 w-4 shrink-0" />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
+                      {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                      {!collapsed && itemBadge && (
+                        <span
+                          className={cn(
+                            'px-1.5 py-0.5 text-[10px] font-semibold font-mono-num tabular-nums rounded-full border leading-none shrink-0',
+                            itemBadge.cls
+                          )}
+                        >
+                          {itemBadge.count}
+                        </span>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -289,7 +361,7 @@ export function AppLayout({ children }) {
       <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0 print:pb-0">
         {/* Sticky Header */}
         <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -307,7 +379,30 @@ export function AppLayout({ children }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          {/* Global Command Palette Trigger */}
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            className="hidden md:flex items-center justify-between gap-3 w-full max-w-sm h-9 px-3 rounded-lg bg-slate-50 hover:bg-slate-100/80 border border-slate-200/90 text-xs text-slate-400 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span className="truncate">Search pages, sites, employees…</span>
+            </span>
+            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 rounded shrink-0">
+              Ctrl K
+            </kbd>
+          </button>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              aria-label="Search"
+            >
+              <Search className="h-4 w-4" />
+            </button>
             <Link to="/profile" className="hidden sm:inline-flex items-center gap-2 text-xs text-slate-600 hover:text-slate-900">
               <span className="font-medium">{user?.full_name || user?.user}</span>
             </Link>
@@ -385,7 +480,7 @@ export function AppLayout({ children }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto py-4 space-y-5">
+            <div className="flex-1 overflow-y-auto py-4 space-y-5 sidebar-scroll">
               {navGroups.map((group) => (
                 <div key={group.label}>
                   <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -394,6 +489,7 @@ export function AppLayout({ children }) {
                   <div className="space-y-1">
                     {group.items.map((item) => {
                       const Icon = item.icon;
+                      const itemBadge = getItemBadge(item.to);
                       return (
                         <NavLink
                           key={item.to}
@@ -407,8 +503,18 @@ export function AppLayout({ children }) {
                             )
                           }
                         >
-                          <Icon className="h-4 w-4" />
-                          <span>{item.label}</span>
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="flex-1 truncate">{item.label}</span>
+                          {itemBadge && (
+                            <span
+                              className={cn(
+                                'px-1.5 py-0.5 text-[10px] font-semibold font-mono-num tabular-nums rounded-full border leading-none shrink-0',
+                                itemBadge.cls
+                              )}
+                            >
+                              {itemBadge.count}
+                            </span>
+                          )}
                         </NavLink>
                       );
                     })}
@@ -429,6 +535,12 @@ export function AppLayout({ children }) {
           </div>
         </div>
       )}
+      <CommandPalette
+        open={cmdOpen}
+        onOpen={() => setCmdOpen(true)}
+        onClose={() => setCmdOpen(false)}
+        navItems={allNavItems}
+      />
     </div>
   );
 }

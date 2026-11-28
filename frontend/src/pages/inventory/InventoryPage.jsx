@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { cn, formatCurrency } from '@/lib/utils';
+import { cn, formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
@@ -20,6 +20,7 @@ import {
   DataTable,
   FormField,
   Input,
+  KpiCardSkeleton,
   Select,
   SlideOverDrawer,
   StatCard,
@@ -283,19 +284,19 @@ export function InventoryPage() {
       key: 'valuation_amount',
       header: 'Est. Value',
       align: 'right',
-      render: (r) => <span className="font-mono-num font-semibold text-slate-900">{formatCurrency(r.valuation_amount)}</span>,
+      render: (r) => <span className="font-mono-num tabular-nums font-semibold text-slate-900 whitespace-nowrap">{formatINR(r.valuation_amount)}</span>,
     },
     {
       key: 'actions',
       header: '',
       align: 'right',
       render: (r) => (
-        <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={() => openInward(r)} title="Record Inward">
+        <div className="inline-flex items-center gap-1 whitespace-nowrap">
+          <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => openInward(r)} title="Record Inward">
             <PackagePlus className="h-3.5 w-3.5 text-emerald-600" />
             Inward
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => openTransfer(r)} title="Transfer Stock">
+          <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => openTransfer(r)} title="Transfer Stock">
             <ArrowLeftRight className="h-3.5 w-3.5 text-indigo-600" />
             Transfer
           </Button>
@@ -415,36 +416,40 @@ export function InventoryPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Active SKUs Tracked"
-          value={summary.active_skus || 0}
-          icon={Boxes}
-          tone="indigo"
-          subtext="Site-material combinations"
-        />
-        <StatCard
-          label="Low Stock Alerts"
-          value={summary.low_stock_alerts || 0}
-          icon={AlertTriangle}
-          tone={summary.low_stock_alerts > 0 ? 'rose' : 'emerald'}
-          subtext="At or below reorder level"
-        />
-        <StatCard
-          label="Movements Today"
-          value={summary.movements_today || 0}
-          icon={TrendingUp}
-          tone="amber"
-          subtext="Inward, transfers & usage"
-        />
-        <StatCard
-          label="Estimated Stock Value"
-          value={formatCurrency(summary.estimated_stock_value || 0)}
-          icon={IndianRupee}
-          tone="emerald"
-          subtext="Based on standard unit cost"
-        />
-      </div>
+      {loading && stockRows.length === 0 ? (
+        <KpiCardSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Active SKUs Tracked"
+            value={summary.active_skus || 0}
+            icon={Boxes}
+            tone="indigo"
+            subtext="Site-material combinations"
+          />
+          <StatCard
+            label="Low Stock Alerts"
+            value={summary.low_stock_alerts || 0}
+            icon={AlertTriangle}
+            tone={summary.low_stock_alerts > 0 ? 'rose' : 'emerald'}
+            subtext="At or below reorder level"
+          />
+          <StatCard
+            label="Movements Today"
+            value={summary.movements_today || 0}
+            icon={TrendingUp}
+            tone="amber"
+            subtext="Inward, transfers & usage"
+          />
+          <StatCard
+            label="Estimated Stock Value"
+            value={formatINR(summary.estimated_stock_value || 0)}
+            icon={IndianRupee}
+            tone="emerald"
+            subtext="Based on standard unit cost"
+          />
+        </div>
+      )}
 
       {/* Filter & Tab Bar */}
       <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">

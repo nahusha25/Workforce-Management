@@ -210,4 +210,33 @@ def run():
     master_data.delete_employee(ot_emp_code)
     print("[PASS] 10-hour shift produces 2.0 OT hours paid at 1x rate (200.0)")
 
+    # 8. Sidebar Badges & Global Search RBAC
+    frappe.set_user(admin_user)
+    admin_badges = analytics.get_sidebar_badges()
+    assert set(admin_badges.keys()) == {"pending_verifications", "low_stock_items", "unpaid_invoices"}
+    admin_search = analytics.global_search("EMP")
+    assert isinstance(admin_search.get("results"), list)
+
+    frappe.set_user(sup_user)
+    sup_badges = analytics.get_sidebar_badges()
+    assert sup_badges["unpaid_invoices"] == 0, "Supervisor must not see unpaid_invoices badge"
+    sup_search = analytics.global_search("INV")
+    assert all(r["type"] != "invoice" for r in sup_search.get("results", [])), "Supervisor search must exclude invoices"
+    assert all(not r["route"].startswith("/admin") for r in sup_search.get("results", [])), "Supervisor search must exclude /admin routes"
+
+    field_emp = frappe.get_all(
+        "WF Employee",
+        filters={"system_role": "Field Employee", "status": "Active", "user": ["!=", ""]},
+        fields=["user"],
+        limit=1,
+    )
+    if field_emp:
+        frappe.set_user(field_emp[0]["user"])
+        fe_badges = analytics.get_sidebar_badges()
+        assert fe_badges == {"pending_verifications": 0, "low_stock_items": 0, "unpaid_invoices": 0}
+        fe_search = analytics.global_search("EMP")
+        assert all(r["type"] == "asset" and r["route"] == "/field/assets" for r in fe_search.get("results", []))
+    frappe.set_user("Administrator")
+    print("[PASS] get_sidebar_badges() & global_search() respect Admin, Supervisor, and Field Employee RBAC")
+
     print("\nALL PHASE 6 VERIFICATION CHECKS PASSED!")

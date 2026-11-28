@@ -11,14 +11,17 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { formatCurrency } from '@/lib/utils';
+import { formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
   Card,
+  CardListSkeleton,
   DataTable,
+  EmployeeAvatar,
   FormField,
   Input,
+  KpiCardSkeleton,
   Select,
   SlideOverDrawer,
   StatCard,
@@ -297,16 +300,19 @@ export function AssetsPage() {
       key: 'location',
       header: 'Location / Custody',
       render: (r) => (
-        <div className="text-xs">
-          <p className="font-medium text-slate-800">
+        <div className="text-xs space-y-1">
+          <p className="font-medium text-slate-800 whitespace-nowrap">
             {r.current_site_name || 'Central Warehouse'}
           </p>
           {r.current_status === 'Assigned' && r.assigned_employee_name ? (
-            <p className="text-indigo-600 font-medium mt-0.5">
-              Custody: {r.assigned_employee_name}
-            </p>
+            <div className="flex items-center gap-1.5">
+              <EmployeeAvatar name={r.assigned_employee_name} role="Field Employee" size="xs" />
+              <span className="text-indigo-600 font-medium whitespace-nowrap">
+                {r.assigned_employee_name}
+              </span>
+            </div>
           ) : r.current_status === 'Available' ? (
-            <p className="text-slate-400 text-[11px] mt-0.5">In Store</p>
+            <p className="text-slate-400 text-[11px]">In Store</p>
           ) : null}
         </div>
       ),
@@ -326,14 +332,14 @@ export function AssetsPage() {
       header: '',
       align: 'right',
       render: (r) => (
-        <div className="inline-flex items-center gap-1">
+        <div className="inline-flex items-center gap-1 whitespace-nowrap">
           {r.current_status === 'Available' && (
-            <Button variant="ghost" size="sm" onClick={() => openIssue(r)}>
+            <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => openIssue(r)}>
               <UserCheck className="h-3.5 w-3.5 text-indigo-600" /> Issue
             </Button>
           )}
           {(r.current_status === 'Assigned' || r.current_status === 'Under Maintenance') && (
-            <Button variant="ghost" size="sm" onClick={() => openReturn(r)}>
+            <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => openReturn(r)}>
               <RotateCcw className="h-3.5 w-3.5 text-emerald-600" /> Return
             </Button>
           )}
@@ -367,17 +373,28 @@ export function AssetsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total Assets" value={summary.total || 0} icon={Hammer} tone="indigo" />
-        <StatCard label="Available" value={summary.available || 0} icon={CheckCircle2} tone="emerald" />
-        <StatCard label="Assigned Out" value={summary.assigned || 0} icon={UserCheck} tone="indigo" />
-        <StatCard
-          label="Maintenance / Damaged"
-          value={summary.maintenance_or_damaged || 0}
-          icon={Wrench}
-          tone={summary.maintenance_or_damaged > 0 ? 'rose' : 'slate'}
-        />
-      </div>
+      {loading && assets.length === 0 ? (
+        <KpiCardSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard label="Total Assets" value={summary.total || 0} icon={Hammer} tone="indigo" />
+          <StatCard label="Available" value={summary.available || 0} icon={CheckCircle2} tone="emerald" />
+          <StatCard
+            label="Assigned Out"
+            value={summary.assigned || 0}
+            icon={UserCheck}
+            tone="indigo"
+            progressPct={summary.total ? ((summary.assigned || 0) / summary.total) * 100 : 0}
+            progressLabel="Utilization"
+          />
+          <StatCard
+            label="Maintenance / Damaged"
+            value={summary.maintenance_or_damaged || 0}
+            icon={Wrench}
+            tone={summary.maintenance_or_damaged > 0 ? 'rose' : 'slate'}
+          />
+        </div>
+      )}
 
       {/* Filters */}
       <Card className="p-4 flex flex-wrap items-center gap-3">
@@ -748,7 +765,7 @@ export function AssetsPage() {
               <p className="text-xs text-slate-500">Current Status & Location</p>
               <p className="text-sm font-semibold text-slate-900 mt-0.5">
                 {historyData.asset.current_site_name || 'Central Warehouse'}
-                {historyData.asset.purchase_cost ? ` · Cost: ${formatCurrency(historyData.asset.purchase_cost)}` : ''}
+                {historyData.asset.purchase_cost ? ` · Cost: ${formatINR(historyData.asset.purchase_cost)}` : ''}
               </p>
             </div>
             <StatusBadge status={historyData.asset.current_status} />
@@ -756,7 +773,7 @@ export function AssetsPage() {
         )}
 
         {historyLoading ? (
-          <p className="text-sm text-slate-500 py-6 text-center">Loading timeline...</p>
+          <CardListSkeleton items={3} />
         ) : historyData.history.length === 0 ? (
           <p className="text-sm text-slate-500 py-6 text-center">No custody movements recorded yet.</p>
         ) : (

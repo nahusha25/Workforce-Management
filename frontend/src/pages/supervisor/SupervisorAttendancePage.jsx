@@ -14,7 +14,9 @@ import {
   Badge,
   Button,
   DataTable,
+  EmployeeAvatar,
   FormField,
+  KpiCardSkeleton,
   SlideOverDrawer,
   StatCard,
   Textarea,
@@ -85,24 +87,27 @@ export function SupervisorAttendancePage() {
   const columns = [
     {
       key: 'employee_name',
-      label: 'Employee',
+      header: 'Employee',
       render: (row) => (
-        <div>
-          <p className="font-semibold text-slate-900">{row.employee_name}</p>
-          <p className="text-xs font-mono-num text-slate-500">{row.employee_code}</p>
+        <div className="flex items-center gap-3 min-w-[180px]">
+          <EmployeeAvatar name={row.employee_name} role="Field Employee" size="sm" />
+          <div className="min-w-0">
+            <p className="font-semibold text-slate-900 truncate">{row.employee_name}</p>
+            <p className="text-xs font-mono-num tabular-nums text-slate-500 truncate">{row.employee_code}</p>
+          </div>
         </div>
       ),
     },
     {
       key: 'site_name',
-      label: 'Site',
-      render: (row) => <span className="text-slate-700 font-medium">{row.site_name || row.site}</span>,
+      header: 'Site',
+      render: (row) => <span className="text-slate-700 font-medium whitespace-nowrap">{row.site_name || row.site}</span>,
     },
     {
       key: 'check_in_time',
-      label: 'Shift',
+      header: 'Shift',
       render: (row) => (
-        <div className="text-xs font-mono-num text-slate-600">
+        <div className="text-xs font-mono-num tabular-nums text-slate-600 whitespace-nowrap">
           <p>In: {row.check_in_time ? String(row.check_in_time).slice(11, 16) : '—'}</p>
           <p>Out: {row.check_out_time ? String(row.check_out_time).slice(11, 16) : 'Active'}</p>
         </div>
@@ -110,10 +115,10 @@ export function SupervisorAttendancePage() {
     },
     {
       key: 'check_in_distance_m',
-      label: 'Distance / Radius',
+      header: 'Distance / Radius',
       render: (row) => (
         <span
-          className={`font-mono-num text-xs font-semibold ${
+          className={`font-mono-num tabular-nums text-xs font-semibold whitespace-nowrap ${
             row.is_geofence_flagged ? 'text-amber-700' : 'text-emerald-700'
           }`}
         >
@@ -123,7 +128,7 @@ export function SupervisorAttendancePage() {
     },
     {
       key: 'override_status',
-      label: 'Status',
+      header: 'Status',
       render: (row) => {
         if (!row.is_geofence_flagged) {
           return (
@@ -147,9 +152,10 @@ export function SupervisorAttendancePage() {
     },
     {
       key: 'actions',
-      label: 'Actions',
+      header: 'Actions',
+      align: 'right',
       render: (row) => (
-        <div className="flex items-center gap-2">
+        <div className="inline-flex items-center gap-2 whitespace-nowrap">
           {row.check_in_selfie && (
             <button
               type="button"
@@ -168,6 +174,7 @@ export function SupervisorAttendancePage() {
               type="button"
               size="sm"
               variant="secondary"
+              className="whitespace-nowrap"
               onClick={(e) => {
                 e.stopPropagation();
                 openReviewDrawer(row);
@@ -223,32 +230,36 @@ export function SupervisorAttendancePage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Present"
-          value={summary.total_present ?? 0}
-          icon={Users}
-          tone="indigo"
-        />
-        <StatCard
-          label="Active On Site"
-          value={summary.active_on_site ?? 0}
-          icon={Clock}
-          tone="emerald"
-        />
-        <StatCard
-          label="Geofence Flagged"
-          value={summary.flagged_count ?? 0}
-          icon={AlertTriangle}
-          tone="amber"
-        />
-        <StatCard
-          label="Pending Review"
-          value={summary.pending_review ?? 0}
-          icon={ShieldAlert}
-          tone="rose"
-        />
-      </div>
+      {loading && records.length === 0 ? (
+        <KpiCardSkeleton count={4} />
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <StatCard
+            label="Total Present"
+            value={summary.total_present ?? 0}
+            icon={Users}
+            tone="indigo"
+          />
+          <StatCard
+            label="Active On Site"
+            value={summary.active_on_site ?? 0}
+            icon={Clock}
+            tone="emerald"
+          />
+          <StatCard
+            label="Geofence Flagged"
+            value={summary.flagged_count ?? 0}
+            icon={AlertTriangle}
+            tone="amber"
+          />
+          <StatCard
+            label="Pending Review"
+            value={summary.pending_review ?? 0}
+            icon={ShieldAlert}
+            tone="rose"
+          />
+        </div>
+      )}
 
       {/* Table */}
       <DataTable
