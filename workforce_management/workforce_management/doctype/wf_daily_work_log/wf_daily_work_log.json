@@ -1,0 +1,145 @@
+{
+ "actions": [],
+ "autoname": "WF-DWL-.YYYY.-.#####",
+ "creation": "2026-11-28 11:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "employee_name",
+  "work_date",
+  "site",
+  "site_name",
+  "attendance",
+  "column_break_summary",
+  "status",
+  "total_material_cost",
+  "day_verified",
+  "verified_by",
+  "verified_at",
+  "remarks",
+  "section_break_audit",
+  "audit_history"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Employee",
+   "options": "WF Employee",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "employee.full_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "work_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Work Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "site",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Project Site",
+   "options": "WF Project Site",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "site.site_name",
+   "fieldname": "site_name",
+   "fieldtype": "Data",
+   "label": "Site Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attendance",
+   "fieldtype": "Link",
+   "label": "Attendance",
+   "options": "WF Attendance"
+  },
+  {
+   "fieldname": "column_break_summary",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Draft",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Draft\nSubmitted\nApproved\nRejected\nCorrection Required",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "total_material_cost",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total Material Cost",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "day_verified",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Day Verified"
+  },
+  {
+   "fieldname": "verified_by",
+   "fieldtype": "Link",
+   "label": "Verified By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verified_at",
+   "fieldtype": "Datetime",
+   "label": "Verified At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "section_break_audit",
+   "fieldtype": "Section Break",
+   "label": "Verification Audit History"
+  },
+  {
+   "fieldname": "audit_history",
+   "fieldtype": "Table",
+   "label": "Audit History",
+   "options": "WF Verification Audit"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-28 11:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Daily Work Log",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"read": 1, "report": 1, "role": "Director", "write": 1},
+  {"read": 1, "report": 1, "role": "Supervisor", "write": 1},
+  {"create": 1, "read": 1, "role": "Field Employee", "write": 1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

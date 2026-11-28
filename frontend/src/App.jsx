@@ -6,7 +6,10 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { FieldAttendancePage } from '@/pages/field/FieldAttendancePage';
+import { FieldWorkLogPage } from '@/pages/field/FieldWorkLogPage';
 import { SupervisorAttendancePage } from '@/pages/supervisor/SupervisorAttendancePage';
+import { SupervisorVerificationQueuePage } from '@/pages/supervisor/SupervisorVerificationQueuePage';
+import { EmployeeDayReviewPage } from '@/pages/supervisor/EmployeeDayReviewPage';
 import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
 import { ClientsPage } from '@/pages/admin/ClientsPage';
 import { ProjectsPage } from '@/pages/admin/ProjectsPage';
@@ -41,7 +44,10 @@ function ProtectedRoutes() {
       <Routes>
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/field/attendance" element={<FieldAttendancePage />} />
+        <Route path="/field/work-log" element={<FieldWorkLogPage />} />
         <Route path="/supervisor/attendance" element={<SupervisorAttendancePage />} />
+        <Route path="/supervisor/verification" element={<SupervisorVerificationQueuePage />} />
+        <Route path="/supervisor/verification/:employee/:date" element={<EmployeeDayReviewPage />} />
         <Route path="/admin" element={<AdminOverviewPage />} />
         <Route path="/admin/clients" element={<ClientsPage />} />
         <Route path="/admin/projects" element={<ProjectsPage />} />

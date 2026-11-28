@@ -17,6 +17,8 @@ import {
   LayoutDashboard,
   Clock,
   ClipboardCheck,
+  ClipboardEdit,
+  ListChecks,
   UserCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -33,6 +35,7 @@ function getNavGroups(role) {
         label: 'Field Operations',
         items: [
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
+          { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
         ],
       },
       {
@@ -50,12 +53,14 @@ function getNavGroups(role) {
         label: 'Supervisor',
         items: [
           { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
+          { to: '/supervisor/verification', label: 'Verification Queue', icon: ListChecks },
         ],
       },
       {
         label: 'Field Operations',
         items: [
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
+          { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
         ],
       },
       {
@@ -79,7 +84,9 @@ function getNavGroups(role) {
         label: 'Operations',
         items: [
           { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
+          { to: '/supervisor/verification', label: 'Verification Queue', icon: ListChecks },
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
+          { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
         ],
       },
       {
@@ -110,20 +117,22 @@ function getMobileTabs(role) {
   if (role === 'Field Employee') {
     return [
       { to: '/field/attendance', label: 'Attendance', icon: Clock },
+      { to: '/field/work-log', label: 'Work Log', icon: ClipboardEdit },
       { to: '/profile', label: 'Profile', icon: UserCircle },
     ];
   }
   if (role === 'Supervisor') {
     return [
       { to: '/supervisor/attendance', label: 'Team', icon: ClipboardCheck },
+      { to: '/supervisor/verification', label: 'Verify', icon: ListChecks },
       { to: '/field/attendance', label: 'Check-In', icon: Clock },
       { to: '/profile', label: 'Profile', icon: UserCircle },
     ];
   }
   return [
     { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
+    { to: '/supervisor/verification', label: 'Verify', icon: ListChecks },
     { to: '/supervisor/attendance', label: 'Attendance', icon: ClipboardCheck },
-    { to: '/admin/sites', label: 'Sites', icon: MapPin },
     { to: '/profile', label: 'Profile', icon: UserCircle },
   ];
 }

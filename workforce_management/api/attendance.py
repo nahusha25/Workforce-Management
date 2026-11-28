@@ -200,28 +200,30 @@ def get_checkout_warnings(attendance_date=None):
     target_date = attendance_date or nowdate()
     warnings = []
 
-    if frappe.db.exists("DocType", "WF Daily Work Entry"):
-        entries = frappe.get_all(
-            "WF Daily Work Entry",
+    if frappe.db.exists("DocType", "WF Daily Work Log"):
+        logs = frappe.get_all(
+            "WF Daily Work Log",
             filters={"employee": emp.name, "work_date": target_date},
             fields=["name", "status"],
         )
-        drafts = [e for e in entries if e.status == "Draft"]
-        submitted = [e for e in entries if e.status != "Draft"]
-        if not entries:
-            warnings.append("No daily work entry has been logged for today.")
-        elif drafts and not submitted:
-            warnings.append(f"You have {len(drafts)} draft daily work entry(s) not yet submitted.")
-        elif drafts:
-            warnings.append(f"You still have {len(drafts)} unsubmitted draft daily work entry(s).")
+        drafts = [l for l in logs if l.status == "Draft"]
+        corrections = [l for l in logs if l.status == "Correction Required"]
+        if not logs:
+            warnings.append("No daily work log has been logged for today.")
+        else:
+            if drafts:
+                warnings.append(f"You have {len(drafts)} draft daily work log(s) not yet submitted.")
+            if corrections:
+                warnings.append(
+                    f"You have {len(corrections)} daily work log(s) marked 'Correction Required' awaiting resubmission."
+                )
         return {
             "has_warning": len(warnings) > 0,
             "warnings": warnings,
-            "missing_work_entry": len(entries) == 0,
-            "unsubmitted_count": len(drafts),
+            "missing_work_entry": len(logs) == 0,
+            "unsubmitted_count": len(drafts) + len(corrections),
         }
 
-    # Phase 3 Daily Work Entry DocType not installed yet — return soft pre-checkout reminder
     return {
         "has_warning": True,
         "warnings": ["No daily work entry has been submitted for today."],

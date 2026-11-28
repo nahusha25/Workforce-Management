@@ -1,0 +1,148 @@
+{
+ "actions": [],
+ "autoname": "WF-WAL-.YYYY.-.#####",
+ "creation": "2026-11-28 11:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "daily_work_log",
+  "work_order",
+  "work_order_title",
+  "activity",
+  "activity_name",
+  "unit_of_measure",
+  "total_quantity",
+  "column_break_review",
+  "review_status",
+  "review_remarks",
+  "section_break_photos",
+  "start_photo",
+  "progress_photo",
+  "end_photo",
+  "section_break_measurements",
+  "measurements"
+ ],
+ "fields": [
+  {
+   "fieldname": "daily_work_log",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Daily Work Log",
+   "options": "WF Daily Work Log",
+   "reqd": 1
+  },
+  {
+   "fieldname": "work_order",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Work Order",
+   "options": "WF Work Order",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "work_order.work_order_title",
+   "fieldname": "work_order_title",
+   "fieldtype": "Data",
+   "label": "Work Order Title",
+   "read_only": 1
+  },
+  {
+   "fieldname": "activity",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Activity",
+   "options": "WF Activity",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "activity.activity_name",
+   "fieldname": "activity_name",
+   "fieldtype": "Data",
+   "label": "Activity Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "activity.uom",
+   "fieldname": "unit_of_measure",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Unit of Measure"
+  },
+  {
+   "default": "0",
+   "fieldname": "total_quantity",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Quantity",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_review",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Pending",
+   "fieldname": "review_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Review Status",
+   "options": "Pending\nApproved\nRejected\nCorrection Required",
+   "reqd": 1
+  },
+  {
+   "fieldname": "review_remarks",
+   "fieldtype": "Small Text",
+   "label": "Review Remarks"
+  },
+  {
+   "fieldname": "section_break_photos",
+   "fieldtype": "Section Break",
+   "label": "Progress Photos"
+  },
+  {
+   "fieldname": "start_photo",
+   "fieldtype": "Attach Image",
+   "label": "Start Photo"
+  },
+  {
+   "fieldname": "progress_photo",
+   "fieldtype": "Attach Image",
+   "label": "Progress Photo"
+  },
+  {
+   "fieldname": "end_photo",
+   "fieldtype": "Attach Image",
+   "label": "End Photo"
+  },
+  {
+   "fieldname": "section_break_measurements",
+   "fieldtype": "Section Break",
+   "label": "Point-to-Point Measurements"
+  },
+  {
+   "fieldname": "measurements",
+   "fieldtype": "Table",
+   "label": "Measurements",
+   "options": "WF Work Measurement"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-28 11:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Work Activity Line",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"read": 1, "report": 1, "role": "Director", "write": 1},
+  {"read": 1, "report": 1, "role": "Supervisor", "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "role": "Field Employee", "write": 1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

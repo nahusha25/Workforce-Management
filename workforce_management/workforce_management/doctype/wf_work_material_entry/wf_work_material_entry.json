@@ -1,0 +1,136 @@
+{
+ "actions": [],
+ "autoname": "WF-WME-.YYYY.-.#####",
+ "creation": "2026-11-28 11:30:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "daily_work_log",
+  "material",
+  "material_name",
+  "uom",
+  "usage_type",
+  "quantity",
+  "unit_cost",
+  "total_cost",
+  "column_break_details",
+  "bill_photo",
+  "is_high_value",
+  "review_status",
+  "review_remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "daily_work_log",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Daily Work Log",
+   "options": "WF Daily Work Log",
+   "reqd": 1
+  },
+  {
+   "fieldname": "material",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Material",
+   "options": "WF Material",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "material.material_name",
+   "fieldname": "material_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Material Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "material.uom",
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "Unit of Measure",
+   "read_only": 1
+  },
+  {
+   "default": "Site Stock",
+   "fieldname": "usage_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Usage Type",
+   "options": "Site Stock\nLocal Purchase",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Quantity",
+   "precision": "3",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_cost",
+   "fieldtype": "Currency",
+   "label": "Unit Cost"
+  },
+  {
+   "default": "0",
+   "fieldname": "total_cost",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total Cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_details",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "bill_photo",
+   "fieldtype": "Attach Image",
+   "label": "Bill Photo"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_high_value",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "High Value (>= 5000)",
+   "read_only": 1
+  },
+  {
+   "default": "Pending",
+   "fieldname": "review_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Review Status",
+   "options": "Pending\nApproved\nRejected\nCorrection Required",
+   "reqd": 1
+  },
+  {
+   "fieldname": "review_remarks",
+   "fieldtype": "Small Text",
+   "label": "Review Remarks"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-28 11:30:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Work Material Entry",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"read": 1, "report": 1, "role": "Director", "write": 1},
+  {"read": 1, "report": 1, "role": "Supervisor", "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "role": "Field Employee", "write": 1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
