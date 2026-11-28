@@ -70,3 +70,13 @@ Loaded via Google Fonts in `index.html`:
    - `StatCard` — KPI summary card with icon & trend/subtext
    - `EmptyState` — Polished zero-state with icon, message, and action button
    - `Skeleton` — Shimmer placeholders for tables and cards
+
+---
+
+## 5. Deployment Sync (Main v16 Bench)
+
+`/home/nahusha/frappe-bench/apps/workforce_management` is symlinked to `/home/nahusha/Downloads/frappe-bench/apps/workforce_management`. At the end of every future phase (after migrating `workforce.localhost` and running `npm run build` in `frontend`), also sync the main v16 bench (`restaurant.local`) by running inside `/home/nahusha/frappe-bench`:
+
+```bash
+bench --site restaurant.local migrate && bench build --app workforce_management && bench --site restaurant.local clear-cache
+```
