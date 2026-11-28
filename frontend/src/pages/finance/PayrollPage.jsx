@@ -67,7 +67,7 @@ export function PayrollPage() {
         callMethod('workforce_management.api.payroll.get_payroll_runs'),
         sites.length
           ? Promise.resolve(sites)
-          : callMethod('workforce_management.api.master_data.get_sites'),
+          : callMethod('workforce_management.api.master_data.list_sites'),
       ]);
       setRuns(res?.runs || []);
       setSummary(res?.summary || {});

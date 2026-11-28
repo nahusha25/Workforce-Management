@@ -76,7 +76,7 @@ export function AdminOverviewPage() {
         }),
         sites.length
           ? Promise.resolve(sites)
-          : callMethod('workforce_management.api.master_data.get_sites'),
+          : callMethod('workforce_management.api.master_data.list_sites'),
       ]);
       setMasterStats(mStats);
       setExecData(eData);

@@ -66,13 +66,13 @@ export function BillingPage() {
         callMethod('workforce_management.api.billing.get_client_invoices'),
         clients.length
           ? Promise.resolve(clients)
-          : callMethod('workforce_management.api.master_data.get_clients'),
+          : callMethod('workforce_management.api.master_data.list_clients'),
         projects.length
           ? Promise.resolve(projects)
-          : callMethod('workforce_management.api.master_data.get_projects'),
+          : callMethod('workforce_management.api.master_data.list_projects'),
         sites.length
           ? Promise.resolve(sites)
-          : callMethod('workforce_management.api.master_data.get_sites'),
+          : callMethod('workforce_management.api.master_data.list_sites'),
       ]);
       setInvoices(invRes?.invoices || []);
       setSummary(invRes?.summary || {});
