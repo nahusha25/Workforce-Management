@@ -1,3 +1,11 @@
+export function setCsrfToken(token) {
+  if (typeof window !== 'undefined' && token) {
+    window.csrf_token = token;
+    window.frappe = window.frappe || {};
+    window.frappe.csrf_token = token;
+  }
+}
+
 function getCsrfToken() {
   if (typeof window !== 'undefined') {
     if (window.csrf_token && window.csrf_token !== '{{ csrf_token }}') return window.csrf_token;

@@ -1,6 +1,20 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { callMethod, setCsrfToken } from '@/lib/api';
 
 const AuthContext = createContext(null);
+
+export function getDefaultRoute(role) {
+  switch (role) {
+    case 'Field Employee':
+      return '/field/attendance';
+    case 'Supervisor':
+      return '/supervisor/attendance';
+    case 'Director':
+    case 'Administrator':
+    default:
+      return '/admin';
+  }
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -33,28 +47,58 @@ export function AuthProvider({ children }) {
     fetchUser();
   }, [fetchUser]);
 
-  const login = async (usr, pwd) => {
-    const res = await fetch('/api/method/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ usr, pwd }),
+  const loginWithEmail = async (email, password) => {
+    const data = await callMethod('workforce_management.api.auth.login_with_email', {
+      email,
+      password,
     });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || 'Invalid credentials');
+    if (data?.csrf_token) {
+      setCsrfToken(data.csrf_token);
     }
-    await fetchUser();
+    setUser(data);
+    return data;
+  };
+
+  const requestMobileOtp = async (mobile_number) => {
+    return callMethod('workforce_management.api.auth.request_mobile_otp', {
+      mobile_number,
+    });
+  };
+
+  const verifyMobileOtp = async (mobile_number, otp) => {
+    const data = await callMethod('workforce_management.api.auth.verify_mobile_otp', {
+      mobile_number,
+      otp,
+    });
+    if (data?.csrf_token) {
+      setCsrfToken(data.csrf_token);
+    }
+    setUser(data);
     return data;
   };
 
   const logout = async () => {
-    await fetch('/api/method/logout', { method: 'POST', credentials: 'include' });
+    try {
+      await callMethod('workforce_management.api.auth.logout');
+    } catch {
+      // ignore logout error
+    }
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser: fetchUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login: loginWithEmail,
+        loginWithEmail,
+        requestMobileOtp,
+        verifyMobileOtp,
+        logout,
+        refreshUser: fetchUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

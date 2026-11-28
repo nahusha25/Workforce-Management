@@ -1,0 +1,200 @@
+{
+ "actions": [],
+ "autoname": "WF-ATT-.YYYY.-.#####",
+ "creation": "2026-11-28 11:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "employee",
+  "employee_name",
+  "site",
+  "site_name",
+  "attendance_date",
+  "column_break_check_in",
+  "check_in_time",
+  "check_in_lat",
+  "check_in_lng",
+  "check_in_distance_m",
+  "check_in_selfie",
+  "is_geofence_flagged",
+  "section_break_check_out",
+  "check_out_time",
+  "check_out_lat",
+  "check_out_lng",
+  "check_out_distance_m",
+  "check_out_selfie",
+  "total_working_hours",
+  "section_break_override",
+  "override_status",
+  "override_by",
+  "override_at",
+  "override_remarks"
+ ],
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Employee",
+   "options": "WF Employee",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "employee.full_name",
+   "fieldname": "employee_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Employee Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "site",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Project Site",
+   "options": "WF Project Site",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "site.site_name",
+   "fieldname": "site_name",
+   "fieldtype": "Data",
+   "label": "Site Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "attendance_date",
+   "fieldtype": "Date",
+   "in_list_view": 1,
+   "label": "Attendance Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_check_in",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "check_in_time",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Check-In Time"
+  },
+  {
+   "fieldname": "check_in_lat",
+   "fieldtype": "Float",
+   "label": "Check-In Latitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "check_in_lng",
+   "fieldtype": "Float",
+   "label": "Check-In Longitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "check_in_distance_m",
+   "fieldtype": "Float",
+   "label": "Check-In Distance (m)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "check_in_selfie",
+   "fieldtype": "Attach Image",
+   "label": "Check-In Selfie"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_geofence_flagged",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Geofence Flagged"
+  },
+  {
+   "fieldname": "section_break_check_out",
+   "fieldtype": "Section Break",
+   "label": "Check-Out Details"
+  },
+  {
+   "fieldname": "check_out_time",
+   "fieldtype": "Datetime",
+   "label": "Check-Out Time"
+  },
+  {
+   "fieldname": "check_out_lat",
+   "fieldtype": "Float",
+   "label": "Check-Out Latitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "check_out_lng",
+   "fieldtype": "Float",
+   "label": "Check-Out Longitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "check_out_distance_m",
+   "fieldtype": "Float",
+   "label": "Check-Out Distance (m)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "check_out_selfie",
+   "fieldtype": "Attach Image",
+   "label": "Check-Out Selfie"
+  },
+  {
+   "fieldname": "total_working_hours",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Total Working Hours",
+   "precision": "2"
+  },
+  {
+   "fieldname": "section_break_override",
+   "fieldtype": "Section Break",
+   "label": "Supervisor Review & Override"
+  },
+  {
+   "default": "Not Required",
+   "fieldname": "override_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Override Status",
+   "options": "Not Required\nPending Review\nApproved\nRejected"
+  },
+  {
+   "fieldname": "override_by",
+   "fieldtype": "Link",
+   "label": "Reviewed By",
+   "options": "User"
+  },
+  {
+   "fieldname": "override_at",
+   "fieldtype": "Datetime",
+   "label": "Reviewed At"
+  },
+  {
+   "fieldname": "override_remarks",
+   "fieldtype": "Small Text",
+   "label": "Override Remarks"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-28 11:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Attendance",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"read": 1, "report": 1, "role": "Director", "write": 1},
+  {"read": 1, "report": 1, "role": "Supervisor", "write": 1},
+  {"create": 1, "read": 1, "role": "Field Employee", "write": 1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

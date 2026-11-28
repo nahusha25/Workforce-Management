@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Building2,
   FolderKanban,
@@ -15,38 +15,118 @@ import {
   X,
   ShieldCheck,
   LayoutDashboard,
+  Clock,
+  ClipboardCheck,
+  UserCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
 import { Badge } from '@/components/ui';
 
-const NAV_GROUPS = [
-  {
-    label: 'Overview',
-    items: [
-      { to: '/admin', label: 'Command Center', icon: LayoutDashboard, end: true },
-    ],
-  },
-  {
-    label: 'Master Data',
-    items: [
-      { to: '/admin/clients', label: 'Clients', icon: Building2 },
-      { to: '/admin/projects', label: 'Projects', icon: FolderKanban },
-      { to: '/admin/sites', label: 'Project Sites', icon: MapPin },
-      { to: '/admin/activities', label: 'Activities & Rates', icon: Wrench },
-      { to: '/admin/work-orders', label: 'Work Orders', icon: ClipboardList },
-      { to: '/admin/materials', label: 'Materials Catalogue', icon: Package },
-      { to: '/admin/employees', label: 'Employees', icon: Users },
-    ],
-  },
-];
+function getNavGroups(role) {
+  const isAdminOrDirector = role === 'Administrator' || role === 'Director';
+  const isSupervisor = role === 'Supervisor';
 
-const MOBILE_TABS = [
-  { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
-  { to: '/admin/sites', label: 'Sites', icon: MapPin },
-  { to: '/admin/work-orders', label: 'Orders', icon: ClipboardList },
-  { to: '/admin/employees', label: 'Team', icon: Users },
-];
+  if (role === 'Field Employee') {
+    return [
+      {
+        label: 'Field Operations',
+        items: [
+          { to: '/field/attendance', label: 'My Attendance', icon: Clock },
+        ],
+      },
+      {
+        label: 'Account',
+        items: [
+          { to: '/profile', label: 'My Profile', icon: UserCircle },
+        ],
+      },
+    ];
+  }
+
+  if (isSupervisor) {
+    return [
+      {
+        label: 'Supervisor',
+        items: [
+          { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
+        ],
+      },
+      {
+        label: 'Field Operations',
+        items: [
+          { to: '/field/attendance', label: 'My Attendance', icon: Clock },
+        ],
+      },
+      {
+        label: 'Account',
+        items: [
+          { to: '/profile', label: 'My Profile', icon: UserCircle },
+        ],
+      },
+    ];
+  }
+
+  if (isAdminOrDirector) {
+    return [
+      {
+        label: 'Overview',
+        items: [
+          { to: '/admin', label: 'Command Center', icon: LayoutDashboard, end: true },
+        ],
+      },
+      {
+        label: 'Operations',
+        items: [
+          { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
+          { to: '/field/attendance', label: 'My Attendance', icon: Clock },
+        ],
+      },
+      {
+        label: 'Master Data',
+        items: [
+          { to: '/admin/clients', label: 'Clients', icon: Building2 },
+          { to: '/admin/projects', label: 'Projects', icon: FolderKanban },
+          { to: '/admin/sites', label: 'Project Sites', icon: MapPin },
+          { to: '/admin/activities', label: 'Activities & Rates', icon: Wrench },
+          { to: '/admin/work-orders', label: 'Work Orders', icon: ClipboardList },
+          { to: '/admin/materials', label: 'Materials Catalogue', icon: Package },
+          { to: '/admin/employees', label: 'Employees', icon: Users },
+        ],
+      },
+      {
+        label: 'Account',
+        items: [
+          { to: '/profile', label: 'My Profile', icon: UserCircle },
+        ],
+      },
+    ];
+  }
+
+  return [];
+}
+
+function getMobileTabs(role) {
+  if (role === 'Field Employee') {
+    return [
+      { to: '/field/attendance', label: 'Attendance', icon: Clock },
+      { to: '/profile', label: 'Profile', icon: UserCircle },
+    ];
+  }
+  if (role === 'Supervisor') {
+    return [
+      { to: '/supervisor/attendance', label: 'Team', icon: ClipboardCheck },
+      { to: '/field/attendance', label: 'Check-In', icon: Clock },
+      { to: '/profile', label: 'Profile', icon: UserCircle },
+    ];
+  }
+  return [
+    { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
+    { to: '/supervisor/attendance', label: 'Attendance', icon: ClipboardCheck },
+    { to: '/admin/sites', label: 'Sites', icon: MapPin },
+    { to: '/profile', label: 'Profile', icon: UserCircle },
+  ];
+}
 
 export function AppLayout({ children }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -55,14 +135,18 @@ export function AppLayout({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const allNavItems = NAV_GROUPS.flatMap((g) => g.items);
+  const role = user?.primary_role || 'Field Employee';
+  const navGroups = useMemo(() => getNavGroups(role), [role]);
+  const mobileTabs = useMemo(() => getMobileTabs(role), [role]);
+
+  const allNavItems = navGroups.flatMap((g) => g.items);
   const currentNav =
     allNavItems.find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to))) ||
     allNavItems[0];
 
   const handleLogout = async () => {
     await logout();
-    navigate('/workforce/login');
+    navigate('/login');
   };
 
   return (
@@ -99,7 +183,7 @@ export function AppLayout({ children }) {
 
         {/* Navigation */}
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.label}>
               {!collapsed && (
                 <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
@@ -143,17 +227,23 @@ export function AppLayout({ children }) {
               collapsed && 'justify-center'
             )}
           >
-            <div className="h-8 w-8 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
-              {(user?.full_name || user?.user || 'A')[0].toUpperCase()}
-            </div>
-            {!collapsed && (
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-white truncate">
-                  {user?.full_name || user?.user || 'Administrator'}
-                </p>
-                <p className="text-[11px] text-slate-400 truncate">{user?.primary_role || 'Administrator'}</p>
+            <Link
+              to="/profile"
+              className="flex items-center gap-3 flex-1 min-w-0 hover:opacity-90 transition-opacity"
+              title="View Profile"
+            >
+              <div className="h-8 w-8 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
+                {(user?.full_name || user?.user || 'A')[0].toUpperCase()}
               </div>
-            )}
+              {!collapsed && (
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-white truncate">
+                    {user?.full_name || user?.user || 'User'}
+                  </p>
+                  <p className="text-[11px] text-slate-400 truncate">{role}</p>
+                </div>
+              )}
+            </Link>
             {!collapsed && (
               <button
                 type="button"
@@ -185,14 +275,17 @@ export function AppLayout({ children }) {
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <span>Workforce ERP</span>
                 <span>/</span>
-                <span className="text-slate-600 font-medium">{currentNav?.label}</span>
+                <span className="text-slate-600 font-medium">{currentNav?.label || 'Workspace'}</span>
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            <Link to="/profile" className="hidden sm:inline-flex items-center gap-2 text-xs text-slate-600 hover:text-slate-900">
+              <span className="font-medium">{user?.full_name || user?.user}</span>
+            </Link>
             <Badge tone="indigo" dot>
-              {user?.primary_role || 'Administrator'}
+              {role}
             </Badge>
             <button
               type="button"
@@ -210,8 +303,13 @@ export function AppLayout({ children }) {
       </div>
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid grid-cols-5 items-center px-1">
-        {MOBILE_TABS.map((tab) => {
+      <nav
+        className={cn(
+          'lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid items-center px-1',
+          mobileTabs.length === 2 ? 'grid-cols-3' : mobileTabs.length === 3 ? 'grid-cols-4' : 'grid-cols-5'
+        )}
+      >
+        {mobileTabs.map((tab) => {
           const Icon = tab.icon;
           return (
             <NavLink
@@ -261,7 +359,7 @@ export function AppLayout({ children }) {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto py-4 space-y-5">
-              {NAV_GROUPS.map((group) => (
+              {navGroups.map((group) => (
                 <div key={group.label}>
                   <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                     {group.label}
@@ -290,6 +388,16 @@ export function AppLayout({ children }) {
                   </div>
                 </div>
               ))}
+            </div>
+            <div className="pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-400 hover:bg-slate-800"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </button>
             </div>
           </div>
         </div>

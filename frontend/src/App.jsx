@@ -1,9 +1,12 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
-import { AuthProvider, useAuth } from '@/components/auth/AuthContext';
+import { AuthProvider, useAuth, getDefaultRoute } from '@/components/auth/AuthContext';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
+import { ProfilePage } from '@/pages/ProfilePage';
+import { FieldAttendancePage } from '@/pages/field/FieldAttendancePage';
+import { SupervisorAttendancePage } from '@/pages/supervisor/SupervisorAttendancePage';
 import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
 import { ClientsPage } from '@/pages/admin/ClientsPage';
 import { ProjectsPage } from '@/pages/admin/ProjectsPage';
@@ -28,12 +31,17 @@ function ProtectedRoutes() {
   }
 
   if (!user) {
-    return <Navigate to="/workforce/login" replace />;
+    return <Navigate to="/login" replace />;
   }
+
+  const defaultRoute = getDefaultRoute(user.primary_role);
 
   return (
     <AppLayout>
       <Routes>
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/field/attendance" element={<FieldAttendancePage />} />
+        <Route path="/supervisor/attendance" element={<SupervisorAttendancePage />} />
         <Route path="/admin" element={<AdminOverviewPage />} />
         <Route path="/admin/clients" element={<ClientsPage />} />
         <Route path="/admin/projects" element={<ProjectsPage />} />
@@ -42,7 +50,9 @@ function ProtectedRoutes() {
         <Route path="/admin/work-orders" element={<WorkOrdersPage />} />
         <Route path="/admin/materials" element={<MaterialsPage />} />
         <Route path="/admin/employees" element={<EmployeesPage />} />
-        <Route path="*" element={<Navigate to="/admin" replace />} />
+        <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+        <Route path="/workforce" element={<Navigate to={defaultRoute} replace />} />
+        <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
     </AppLayout>
   );

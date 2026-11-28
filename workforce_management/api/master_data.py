@@ -5,6 +5,10 @@ import frappe
 ADMIN_ROLES = {"Administrator", "System Manager"}
 
 
+def check_app_permission():
+    return frappe.session.user != "Guest"
+
+
 def _require_authenticated():
     if frappe.session.user == "Guest":
         frappe.throw("Authentication required.", frappe.PermissionError)

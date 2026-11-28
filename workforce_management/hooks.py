@@ -11,15 +11,15 @@ app_license = "mit"
 # required_apps = []
 
 # Each item in the list will be shown as an app in the apps page
-# add_to_apps_screen = [
-# 	{
-# 		"name": "workforce_management",
-# 		"logo": "/assets/workforce_management/logo.png",
-# 		"title": "Workforce Management",
-# 		"route": "/workforce_management",
-# 		"has_permission": "workforce_management.api.permission.has_app_permission"
-# 	}
-# ]
+add_to_apps_screen = [
+	{
+		"name": "workforce_management",
+		"logo": "/assets/workforce_management/images/workforce-logo.svg",
+		"title": "Workforce",
+		"route": "/workforce",
+		"has_permission": "workforce_management.api.master_data.check_app_permission",
+	}
+]
 
 # Includes in <head>
 # ------------------
@@ -59,6 +59,12 @@ app_license = "mit"
 website_route_rules = [
 	{"from_route": "/workforce", "to_route": "workforce"},
 	{"from_route": "/workforce/<path:app_path>", "to_route": "workforce"},
+	{"from_route": "/login", "to_route": "workforce"},
+	{"from_route": "/profile", "to_route": "workforce"},
+	{"from_route": "/field", "to_route": "workforce"},
+	{"from_route": "/field/<path:app_path>", "to_route": "workforce"},
+	{"from_route": "/supervisor", "to_route": "workforce"},
+	{"from_route": "/supervisor/<path:app_path>", "to_route": "workforce"},
 	{"from_route": "/admin", "to_route": "workforce"},
 	{"from_route": "/admin/<path:app_path>", "to_route": "workforce"},
 ]
