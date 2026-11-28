@@ -1,0 +1,90 @@
+import frappe
+from frappe.utils.password import update_password
+from workforce_management.setup import ensure_roles
+
+
+def _upsert_employee(
+    employee_code,
+    full_name,
+    email,
+    mobile_number,
+    system_role,
+    password,
+    sites,
+):
+    if frappe.db.exists("WF Employee", employee_code):
+        doc = frappe.get_doc("WF Employee", employee_code)
+    else:
+        doc = frappe.new_doc("WF Employee")
+        doc.employee_code = employee_code
+
+    doc.full_name = full_name
+    doc.email = email
+    doc.mobile_number = mobile_number
+    doc.system_role = system_role
+    doc.classification = "Regular"
+    doc.pay_basis = "Monthly"
+    doc.pay_rate = doc.pay_rate or 0
+    doc.status = "Active"
+
+    if sites:
+        existing_sites = {r.site for r in (doc.assigned_sites or []) if r.site}
+        for s in sites:
+            if s not in existing_sites and frappe.db.exists("WF Project Site", s):
+                doc.append("assigned_sites", {"site": s})
+
+    doc.save(ignore_permissions=True)
+
+    if password and doc.user and frappe.db.exists("User", doc.user):
+        update_password(doc.user, password)
+
+    return doc
+
+
+@frappe.whitelist()
+def create_default_accounts(
+    admin_mobile=None,
+    supervisor_mobile=None,
+    admin_password=None,
+    supervisor_password=None,
+):
+    """Idempotently create Operations Admin (EMP-ADMIN-01) and Site Supervisor (EMP-SUP-01)."""
+    ensure_roles()
+
+    active_sites = frappe.get_all("WF Project Site", filters={"status": "Active"}, pluck="name")
+    admin_doc = _upsert_employee(
+        employee_code="EMP-ADMIN-01",
+        full_name="Nahusha Admin",
+        email="admin@workforce.local",
+        mobile_number=admin_mobile or "9999900001",
+        system_role="Administrator",
+        password=admin_password or "Admin@1234",
+        sites=active_sites,
+    )
+
+    sup_sites = ["Izensphere"] if frappe.db.exists("WF Project Site", "Izensphere") else active_sites[:1]
+    sup_doc = _upsert_employee(
+        employee_code="EMP-SUP-01",
+        full_name="Rajesh Verma",
+        email="rajesh.supervisor@workforce.local",
+        mobile_number=supervisor_mobile or "9999900002",
+        system_role="Supervisor",
+        password=supervisor_password or "Super@1234",
+        sites=sup_sites,
+    )
+
+    if frappe.db.exists("WF Project Site", "Izensphere"):
+        cur_sup = frappe.db.get_value("WF Project Site", "Izensphere", "assigned_supervisor")
+        if not cur_sup and sup_doc.user:
+            frappe.db.set_value("WF Project Site", "Izensphere", "assigned_supervisor", sup_doc.user)
+
+    if frappe.db.exists("WF Employee", "EMP-002"):
+        cur_rep = frappe.db.get_value("WF Employee", "EMP-002", "supervisor")
+        if not cur_rep:
+            frappe.db.set_value("WF Employee", "EMP-002", "supervisor", sup_doc.name)
+
+    frappe.db.commit()
+    return {
+        "admin": {"employee": admin_doc.name, "user": admin_doc.user, "role": admin_doc.system_role},
+        "supervisor": {"employee": sup_doc.name, "user": sup_doc.user, "role": sup_doc.system_role},
+    }

@@ -19,6 +19,7 @@ const EMPTY_FORM = {
   full_name: '',
   mobile_number: '',
   email: '',
+  password: '',
   user: '',
   system_role: 'Field Employee',
   classification: 'Regular',
@@ -77,6 +78,7 @@ export function EmployeesPage() {
     setForm({
       ...EMPTY_FORM,
       ...row,
+      password: '',
       assigned_sites: (row.assigned_sites || []).map((s) => (typeof s === 'string' ? s : s.site)),
     });
     setDrawerOpen(true);
@@ -296,6 +298,19 @@ export function EmployeesPage() {
               />
             </FormField>
           </div>
+
+          <FormField
+            label="Initial / Reset Password (Optional)"
+            hint="Set or update password for Email + Password login (leave blank to keep existing)"
+          >
+            <Input
+              type="password"
+              value={form.password || ''}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder="••••••••"
+              autoComplete="new-password"
+            />
+          </FormField>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <FormField label="System Role" required>

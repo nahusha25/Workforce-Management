@@ -1,0 +1,86 @@
+{
+ "actions": [],
+ "creation": "2026-11-28 12:50:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sms_mode",
+  "sms_provider",
+  "api_key",
+  "api_secret",
+  "sender_id",
+  "dlt_template_id",
+  "column_break_otp",
+  "otp_expiry_minutes",
+  "otp_resend_cooldown_seconds"
+ ],
+ "fields": [
+  {
+   "default": "Dev Toast",
+   "fieldname": "sms_mode",
+   "fieldtype": "Select",
+   "label": "SMS Delivery Mode",
+   "options": "Dev Toast\nLive SMS",
+   "reqd": 1
+  },
+  {
+   "default": "Twilio",
+   "fieldname": "sms_provider",
+   "fieldtype": "Select",
+   "label": "SMS Provider",
+   "options": "Twilio\n2Factor.in\nMSG91\nFast2SMS",
+   "reqd": 1
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "API Key / Account SID"
+  },
+  {
+   "fieldname": "api_secret",
+   "fieldtype": "Password",
+   "label": "API Secret / Auth Token"
+  },
+  {
+   "fieldname": "sender_id",
+   "fieldtype": "Data",
+   "label": "Sender ID / From Number"
+  },
+  {
+   "fieldname": "dlt_template_id",
+   "fieldtype": "Data",
+   "label": "DLT / Flow Template ID"
+  },
+  {
+   "fieldname": "column_break_otp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "5",
+   "fieldname": "otp_expiry_minutes",
+   "fieldtype": "Int",
+   "label": "OTP Expiry (Minutes)"
+  },
+  {
+   "default": "60",
+   "fieldname": "otp_resend_cooldown_seconds",
+   "fieldtype": "Int",
+   "label": "OTP Resend Cooldown (Seconds)"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-11-28 12:50:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "read": 1, "role": "System Manager", "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "role": "Administrator", "write": 1}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

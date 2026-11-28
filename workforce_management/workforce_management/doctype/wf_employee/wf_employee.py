@@ -1,7 +1,13 @@
 import frappe
 from frappe.model.document import Document
 
-WF_ROLES = {"Field Employee", "Supervisor", "Director", "Administrator"}
+WF_ROLES = {"Field Employee", "Supervisor", "Director", "Administrator", "System Manager"}
+
+
+def _target_frappe_role(system_role):
+    if system_role == "Administrator":
+        return "System Manager"
+    return system_role
 
 
 class WFEmployee(Document):
@@ -36,8 +42,9 @@ class WFEmployee(Document):
             "user_type": user_type,
             "send_welcome_email": 0,
         }
-        if self.system_role and frappe.db.exists("Role", self.system_role):
-            user_payload["roles"] = [{"role": self.system_role}]
+        target_role = _target_frappe_role(self.system_role)
+        if target_role and frappe.db.exists("Role", target_role):
+            user_payload["roles"] = [{"role": target_role}]
 
         user_doc = frappe.get_doc(user_payload)
         user_doc.flags.ignore_permissions = True
@@ -65,11 +72,17 @@ class WFEmployee(Document):
             user_doc.first_name = self.full_name
             dirty = True
 
-        if self.system_role and frappe.db.exists("Role", self.system_role):
+        target_user_type = "System User" if self.system_role == "Administrator" else "Website User"
+        if user_doc.user_type != target_user_type:
+            user_doc.user_type = target_user_type
+            dirty = True
+
+        target_role = _target_frappe_role(self.system_role)
+        if target_role and frappe.db.exists("Role", target_role):
             existing_wf_roles = {r.role for r in user_doc.roles if r.role in WF_ROLES}
-            if existing_wf_roles != {self.system_role}:
+            if existing_wf_roles != {target_role}:
                 user_doc.roles = [r for r in user_doc.roles if r.role not in WF_ROLES]
-                user_doc.append("roles", {"role": self.system_role})
+                user_doc.append("roles", {"role": target_role})
                 dirty = True
 
         if dirty:

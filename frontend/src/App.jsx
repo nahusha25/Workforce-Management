@@ -18,6 +18,7 @@ import { ActivitiesPage } from '@/pages/admin/ActivitiesPage';
 import { WorkOrdersPage } from '@/pages/admin/WorkOrdersPage';
 import { MaterialsPage } from '@/pages/admin/MaterialsPage';
 import { EmployeesPage } from '@/pages/admin/EmployeesPage';
+import { SettingsPage } from '@/pages/admin/SettingsPage';
 import { InventoryPage } from '@/pages/inventory/InventoryPage';
 import { AssetsPage } from '@/pages/assets/AssetsPage';
 import { FieldAssetsPage } from '@/pages/field/FieldAssetsPage';
@@ -68,6 +69,7 @@ function ProtectedRoutes() {
         <Route path="/admin/work-orders" element={<WorkOrdersPage />} />
         <Route path="/admin/materials" element={<MaterialsPage />} />
         <Route path="/admin/employees" element={<EmployeesPage />} />
+        <Route path="/admin/settings" element={<SettingsPage />} />
         <Route path="/" element={<Navigate to={defaultRoute} replace />} />
         <Route path="/workforce" element={<Navigate to={defaultRoute} replace />} />
         <Route path="*" element={<Navigate to={defaultRoute} replace />} />

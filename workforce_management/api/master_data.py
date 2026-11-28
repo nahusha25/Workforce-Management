@@ -44,6 +44,11 @@ def _save_doc(doctype, data, allowed_fields):
             doc.set(field, payload[field])
 
     doc.save()
+    password = (payload.get("password") or "").strip()
+    if password and doc.user and frappe.db.exists("User", doc.user):
+        from frappe.utils.password import update_password
+
+        update_password(doc.user, password)
     frappe.db.commit()
     return doc.as_dict()
 
@@ -334,6 +339,11 @@ def save_employee(data):
                 doc.append("assigned_sites", {"site": site_id})
 
     doc.save()
+    password = (payload.get("password") or "").strip()
+    if password and doc.user and frappe.db.exists("User", doc.user):
+        from frappe.utils.password import update_password
+
+        update_password(doc.user, password)
     frappe.db.commit()
     return doc.as_dict()
 

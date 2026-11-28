@@ -24,6 +24,7 @@ import {
   Hammer,
   Wallet,
   Receipt,
+  Settings,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -118,6 +119,7 @@ function getNavGroups(role) {
           { to: '/admin/work-orders', label: 'Work Orders', icon: ClipboardList },
           { to: '/admin/materials', label: 'Materials Catalogue', icon: Package },
           { to: '/admin/employees', label: 'Employees', icon: Users },
+          { to: '/admin/settings', label: 'SMS & App Settings', icon: Settings },
         ],
       },
       {
