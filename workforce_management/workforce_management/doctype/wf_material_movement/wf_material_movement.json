@@ -1,0 +1,199 @@
+{
+ "actions": [],
+ "autoname": "WF-MM-.YYYY.-.#####",
+ "creation": "2026-11-28 11:45:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "movement_type",
+  "material",
+  "material_name",
+  "uom",
+  "from_site",
+  "from_site_name",
+  "to_site",
+  "to_site_name",
+  "column_break_qty",
+  "quantity",
+  "before_qty",
+  "after_qty",
+  "unit_cost",
+  "total_cost",
+  "section_break_refs",
+  "reference_log",
+  "reference_material_entry",
+  "challan_or_bill_photo",
+  "remarks",
+  "performed_by",
+  "performed_by_name",
+  "movement_date"
+ ],
+ "fields": [
+  {
+   "fieldname": "movement_type",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Movement Type",
+   "options": "Inward\nInter-Site Transfer\nWork Consumption\nReturn to Store\nAdjustment",
+   "reqd": 1
+  },
+  {
+   "fieldname": "material",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Material",
+   "options": "WF Material",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "material.material_name",
+   "fieldname": "material_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Material Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "material.uom",
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "from_site",
+   "fieldtype": "Link",
+   "label": "From Site",
+   "options": "WF Project Site"
+  },
+  {
+   "fetch_from": "from_site.site_name",
+   "fieldname": "from_site_name",
+   "fieldtype": "Data",
+   "label": "From Site Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "to_site",
+   "fieldtype": "Link",
+   "label": "To Site",
+   "options": "WF Project Site"
+  },
+  {
+   "fetch_from": "to_site.site_name",
+   "fieldname": "to_site_name",
+   "fieldtype": "Data",
+   "label": "To Site Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_qty",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "quantity",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Quantity",
+   "precision": "3",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "before_qty",
+   "fieldtype": "Float",
+   "label": "Before Quantity",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "after_qty",
+   "fieldtype": "Float",
+   "label": "After Quantity",
+   "precision": "3",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "unit_cost",
+   "fieldtype": "Currency",
+   "label": "Unit Cost"
+  },
+  {
+   "default": "0",
+   "fieldname": "total_cost",
+   "fieldtype": "Currency",
+   "in_list_view": 1,
+   "label": "Total Cost",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_refs",
+   "fieldtype": "Section Break",
+   "label": "Audit & References"
+  },
+  {
+   "fieldname": "reference_log",
+   "fieldtype": "Link",
+   "label": "Reference Work Log",
+   "options": "WF Daily Work Log"
+  },
+  {
+   "fieldname": "reference_material_entry",
+   "fieldtype": "Link",
+   "label": "Reference Material Entry",
+   "options": "WF Work Material Entry"
+  },
+  {
+   "fieldname": "challan_or_bill_photo",
+   "fieldtype": "Attach Image",
+   "label": "Challan / Bill Photo"
+  },
+  {
+   "fieldname": "remarks",
+   "fieldtype": "Small Text",
+   "label": "Remarks"
+  },
+  {
+   "fieldname": "performed_by",
+   "fieldtype": "Link",
+   "label": "Performed By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "performed_by.full_name",
+   "fieldname": "performed_by_name",
+   "fieldtype": "Data",
+   "label": "Performed By Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "movement_date",
+   "fieldtype": "Datetime",
+   "in_list_view": 1,
+   "label": "Movement Date",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-28 11:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Material Movement",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "read": 1, "report": 1, "role": "Administrator"},
+  {"read": 1, "report": 1, "role": "Director"},
+  {"create": 1, "read": 1, "report": 1, "role": "Supervisor"},
+  {"read": 1, "role": "Field Employee"}
+ ],
+ "sort_field": "movement_date",
+ "sort_order": "DESC",
+ "states": []
+}

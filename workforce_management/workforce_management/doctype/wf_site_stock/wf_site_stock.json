@@ -1,0 +1,120 @@
+{
+ "actions": [],
+ "autoname": "WF-SS-.YYYY.-.#####",
+ "creation": "2026-11-28 11:45:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "site",
+  "site_name",
+  "material",
+  "material_name",
+  "uom",
+  "column_break_balances",
+  "current_qty",
+  "reorder_level",
+  "is_low_stock",
+  "valuation_amount",
+  "last_updated"
+ ],
+ "fields": [
+  {
+   "fieldname": "site",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Project Site",
+   "options": "WF Project Site",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "site.site_name",
+   "fieldname": "site_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Site Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "material",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Material",
+   "options": "WF Material",
+   "reqd": 1
+  },
+  {
+   "fetch_from": "material.material_name",
+   "fieldname": "material_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Material Name",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "material.uom",
+   "fieldname": "uom",
+   "fieldtype": "Data",
+   "label": "UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_balances",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "current_qty",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Current Quantity",
+   "precision": "3"
+  },
+  {
+   "default": "0",
+   "fieldname": "reorder_level",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Reorder Level",
+   "precision": "3"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_low_stock",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Is Low Stock",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "valuation_amount",
+   "fieldtype": "Currency",
+   "label": "Valuation Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_updated",
+   "fieldtype": "Datetime",
+   "label": "Last Updated",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-11-28 11:45:00.000000",
+ "modified_by": "Administrator",
+ "module": "Workforce Management",
+ "name": "WF Site Stock",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {"create": 1, "delete": 1, "email": 1, "export": 1, "print": 1, "read": 1, "report": 1, "role": "System Manager", "share": 1, "write": 1},
+  {"create": 1, "delete": 1, "read": 1, "report": 1, "role": "Administrator", "write": 1},
+  {"read": 1, "report": 1, "role": "Director"},
+  {"create": 1, "read": 1, "report": 1, "role": "Supervisor", "write": 1},
+  {"read": 1, "role": "Field Employee"}
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

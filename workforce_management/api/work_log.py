@@ -46,20 +46,33 @@ def _save_image_file(image_data, doctype, docname, prefix):
 def get_site_material_stock(site, material):
     _require_authenticated()
     if not site or not material:
-        return {"available_qty": None, "tracking_enabled": False}
+        return {
+            "available_qty": None,
+            "reorder_level": 0.0,
+            "is_low_stock": False,
+            "tracking_enabled": False,
+        }
 
     if frappe.db.exists("DocType", "WF Site Stock"):
-        qty = frappe.db.get_value(
+        row = frappe.db.get_value(
             "WF Site Stock",
             {"site": site, "material": material},
-            "available_qty",
+            ["current_qty", "reorder_level", "is_low_stock"],
+            as_dict=True,
         )
         return {
-            "available_qty": float(qty or 0),
+            "available_qty": float(row.get("current_qty") or 0) if row else 0.0,
+            "reorder_level": float(row.get("reorder_level") or 0) if row else 0.0,
+            "is_low_stock": bool(row.get("is_low_stock")) if row else False,
             "tracking_enabled": True,
         }
 
-    return {"available_qty": None, "tracking_enabled": False}
+    return {
+        "available_qty": None,
+        "reorder_level": 0.0,
+        "is_low_stock": False,
+        "tracking_enabled": False,
+    }
 
 
 def _serialize_daily_log(log_name):
@@ -216,9 +229,9 @@ def get_work_log_form_context(work_date=None, site=None):
         for row in frappe.get_all(
             "WF Site Stock",
             filters={"site": effective_site},
-            fields=["material", "available_qty"],
+            fields=["material", "current_qty", "reorder_level", "is_low_stock"],
         ):
-            stock_map[row["material"]] = float(row.get("available_qty") or 0)
+            stock_map[row["material"]] = float(row.get("current_qty") or 0)
 
     for mat in materials:
         mat["tracking_enabled"] = stock_tracking_enabled

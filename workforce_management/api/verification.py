@@ -271,11 +271,56 @@ def review_work_item(item_type, item_name, action, remarks=""):
         frappe.throw(f"{doctype} '{item_name}' not found.", frappe.DoesNotExistError)
 
     item_doc = frappe.get_doc(doctype, item_name)
+    log_doc = frappe.get_doc("WF Daily Work Log", item_doc.daily_work_log)
+
+    # Real-Time Stock Sync on approving Site Stock material usage (idempotent)
+    if item_type == "material" and action == "Approved" and item_doc.usage_type == "Site Stock":
+        existing_movement = frappe.db.get_value(
+            "WF Material Movement",
+            {"reference_material_entry": item_doc.name, "movement_type": "Work Consumption"},
+            "name",
+        )
+        if not existing_movement and frappe.db.exists("DocType", "WF Site Stock"):
+            qty = float(item_doc.quantity or 0)
+            stock_name = frappe.db.get_value(
+                "WF Site Stock",
+                {"site": log_doc.site, "material": item_doc.material},
+                "name",
+            )
+            before_qty = 0.0
+            after_qty = 0.0
+            if stock_name:
+                stock_doc = frappe.get_doc("WF Site Stock", stock_name)
+                before_qty = float(stock_doc.current_qty or 0)
+                if before_qty < qty:
+                    frappe.throw(
+                        f"Insufficient site stock for {item_doc.material_name or item_doc.material} at {log_doc.site_name or log_doc.site}: available {before_qty}, required {qty}."
+                    )
+                after_qty = round(before_qty - qty, 3)
+                stock_doc.current_qty = after_qty
+                stock_doc.last_updated = now_datetime()
+                stock_doc.save(ignore_permissions=True)
+
+            if frappe.db.exists("DocType", "WF Material Movement"):
+                mov = frappe.new_doc("WF Material Movement")
+                mov.movement_type = "Work Consumption"
+                mov.material = item_doc.material
+                mov.from_site = log_doc.site
+                mov.quantity = qty
+                mov.before_qty = before_qty
+                mov.after_qty = after_qty
+                mov.unit_cost = float(item_doc.unit_cost or 0)
+                mov.total_cost = float(item_doc.total_cost or 0)
+                mov.reference_log = log_doc.name
+                mov.reference_material_entry = item_doc.name
+                mov.remarks = f"Auto-deducted on approval of {item_doc.name}"
+                mov.performed_by = frappe.session.user
+                mov.movement_date = now_datetime()
+                mov.insert(ignore_permissions=True)
+
     item_doc.review_status = action
     item_doc.review_remarks = clean_remarks
     item_doc.save(ignore_permissions=True)
-
-    log_doc = frappe.get_doc("WF Daily Work Log", item_doc.daily_work_log)
     label = (
         f"Activity: {item_doc.activity_name or item_doc.activity} ({item_doc.name})"
         if item_type == "activity"

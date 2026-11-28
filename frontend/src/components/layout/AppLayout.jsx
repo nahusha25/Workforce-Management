@@ -20,6 +20,8 @@ import {
   ClipboardEdit,
   ListChecks,
   UserCircle,
+  Boxes,
+  Hammer,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -36,6 +38,7 @@ function getNavGroups(role) {
         items: [
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
           { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
+          { to: '/field/assets', label: 'My Tools', icon: Hammer },
         ],
       },
       {
@@ -54,6 +57,8 @@ function getNavGroups(role) {
         items: [
           { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
           { to: '/supervisor/verification', label: 'Verification Queue', icon: ListChecks },
+          { to: '/inventory', label: 'Site Inventory', icon: Boxes },
+          { to: '/assets', label: 'Assets & Tools', icon: Hammer },
         ],
       },
       {
@@ -61,6 +66,7 @@ function getNavGroups(role) {
         items: [
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
           { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
+          { to: '/field/assets', label: 'My Tools', icon: Hammer },
         ],
       },
       {
@@ -85,6 +91,8 @@ function getNavGroups(role) {
         items: [
           { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
           { to: '/supervisor/verification', label: 'Verification Queue', icon: ListChecks },
+          { to: '/inventory', label: 'Site Inventory', icon: Boxes },
+          { to: '/assets', label: 'Assets & Tools', icon: Hammer },
           { to: '/field/attendance', label: 'My Attendance', icon: Clock },
           { to: '/field/work-log', label: 'Daily Work Log', icon: ClipboardEdit },
         ],
@@ -118,6 +126,7 @@ function getMobileTabs(role) {
     return [
       { to: '/field/attendance', label: 'Attendance', icon: Clock },
       { to: '/field/work-log', label: 'Work Log', icon: ClipboardEdit },
+      { to: '/field/assets', label: 'My Tools', icon: Hammer },
       { to: '/profile', label: 'Profile', icon: UserCircle },
     ];
   }
@@ -125,14 +134,14 @@ function getMobileTabs(role) {
     return [
       { to: '/supervisor/attendance', label: 'Team', icon: ClipboardCheck },
       { to: '/supervisor/verification', label: 'Verify', icon: ListChecks },
-      { to: '/field/attendance', label: 'Check-In', icon: Clock },
-      { to: '/profile', label: 'Profile', icon: UserCircle },
+      { to: '/inventory', label: 'Stock', icon: Boxes },
+      { to: '/assets', label: 'Assets', icon: Hammer },
     ];
   }
   return [
     { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
-    { to: '/supervisor/verification', label: 'Verify', icon: ListChecks },
-    { to: '/supervisor/attendance', label: 'Attendance', icon: ClipboardCheck },
+    { to: '/inventory', label: 'Stock', icon: Boxes },
+    { to: '/assets', label: 'Assets', icon: Hammer },
     { to: '/profile', label: 'Profile', icon: UserCircle },
   ];
 }

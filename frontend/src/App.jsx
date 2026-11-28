@@ -18,6 +18,9 @@ import { ActivitiesPage } from '@/pages/admin/ActivitiesPage';
 import { WorkOrdersPage } from '@/pages/admin/WorkOrdersPage';
 import { MaterialsPage } from '@/pages/admin/MaterialsPage';
 import { EmployeesPage } from '@/pages/admin/EmployeesPage';
+import { InventoryPage } from '@/pages/inventory/InventoryPage';
+import { AssetsPage } from '@/pages/assets/AssetsPage';
+import { FieldAssetsPage } from '@/pages/field/FieldAssetsPage';
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
@@ -45,9 +48,12 @@ function ProtectedRoutes() {
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/field/attendance" element={<FieldAttendancePage />} />
         <Route path="/field/work-log" element={<FieldWorkLogPage />} />
+        <Route path="/field/assets" element={<FieldAssetsPage />} />
         <Route path="/supervisor/attendance" element={<SupervisorAttendancePage />} />
         <Route path="/supervisor/verification" element={<SupervisorVerificationQueuePage />} />
         <Route path="/supervisor/verification/:employee/:date" element={<EmployeeDayReviewPage />} />
+        <Route path="/inventory" element={<InventoryPage />} />
+        <Route path="/assets" element={<AssetsPage />} />
         <Route path="/admin" element={<AdminOverviewPage />} />
         <Route path="/admin/clients" element={<ClientsPage />} />
         <Route path="/admin/projects" element={<ProjectsPage />} />

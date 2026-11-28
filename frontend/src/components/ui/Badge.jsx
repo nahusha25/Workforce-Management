@@ -51,6 +51,19 @@ const statusToneMap = {
   Cancelled: 'rose',
   Closed: 'slate',
   Planned: 'slate',
+  Available: 'emerald',
+  Assigned: 'indigo',
+  'Under Maintenance': 'amber',
+  Damaged: 'rose',
+  Lost: 'rose',
+  Retired: 'slate',
+  'Low Stock': 'rose',
+  'In Stock': 'emerald',
+  Inward: 'emerald',
+  'Inter-Site Transfer': 'indigo',
+  'Work Consumption': 'amber',
+  Adjustment: 'slate',
+  'Return to Store': 'indigo',
 };
 
 export function StatusBadge({ status, className }) {

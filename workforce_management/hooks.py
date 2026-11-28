@@ -67,6 +67,10 @@ website_route_rules = [
 	{"from_route": "/supervisor/<path:app_path>", "to_route": "workforce"},
 	{"from_route": "/admin", "to_route": "workforce"},
 	{"from_route": "/admin/<path:app_path>", "to_route": "workforce"},
+	{"from_route": "/inventory", "to_route": "workforce"},
+	{"from_route": "/inventory/<path:app_path>", "to_route": "workforce"},
+	{"from_route": "/assets", "to_route": "workforce"},
+	{"from_route": "/assets/<path:app_path>", "to_route": "workforce"},
 ]
 
 # application home page (will override Website Settings)

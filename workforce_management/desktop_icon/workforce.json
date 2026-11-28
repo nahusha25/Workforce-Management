@@ -1,0 +1,21 @@
+{
+ "app": "workforce_management",
+ "bg_color": "gray",
+ "creation": "2026-11-28 11:25:59.816750",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_type": "App",
+ "idx": 0,
+ "label": "Workforce",
+ "link": "/workforce",
+ "link_type": "External",
+ "logo_url": "/assets/workforce_management/images/workforce-logo.svg",
+ "modified": "2026-11-28 11:48:08.020714",
+ "modified_by": "Administrator",
+ "name": "Workforce",
+ "owner": "Administrator",
+ "restrict_removal": 0,
+ "roles": [],
+ "standard": 1
+}
