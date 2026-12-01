@@ -85,7 +85,9 @@ def validate_workforce_token():
     if not frappe.db.get_value("User", user_email, "enabled"):
         frappe.throw("Invalid or expired Workforce session", frappe.AuthenticationError)
 
+    form_dict = frappe.local.form_dict
     frappe.set_user(user_email)
+    frappe.local.form_dict = form_dict
     frappe.flags.ignore_csrf = True
 
 
