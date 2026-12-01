@@ -282,9 +282,10 @@ def review_work_item(item_type, item_name, action, remarks=""):
         )
         if not existing_movement and frappe.db.exists("DocType", "WF Site Stock"):
             qty = float(item_doc.quantity or 0)
+            ownership = getattr(item_doc, "stock_ownership", None) or "Company Owned"
             stock_name = frappe.db.get_value(
                 "WF Site Stock",
-                {"site": log_doc.site, "material": item_doc.material},
+                {"site": log_doc.site, "material": item_doc.material, "stock_ownership": ownership},
                 "name",
             )
             before_qty = 0.0
@@ -294,7 +295,7 @@ def review_work_item(item_type, item_name, action, remarks=""):
                 before_qty = float(stock_doc.current_qty or 0)
                 if before_qty < qty:
                     frappe.throw(
-                        f"Insufficient site stock for {item_doc.material_name or item_doc.material} at {log_doc.site_name or log_doc.site}: available {before_qty}, required {qty}."
+                        f"Insufficient {ownership.lower()} stock for {item_doc.material_name or item_doc.material} at {log_doc.site_name or log_doc.site}: available {before_qty}, required {qty}."
                     )
                 after_qty = round(before_qty - qty, 3)
                 stock_doc.current_qty = after_qty
@@ -304,13 +305,14 @@ def review_work_item(item_type, item_name, action, remarks=""):
             if frappe.db.exists("DocType", "WF Material Movement"):
                 mov = frappe.new_doc("WF Material Movement")
                 mov.movement_type = "Work Consumption"
+                mov.stock_ownership = ownership
                 mov.material = item_doc.material
                 mov.from_site = log_doc.site
                 mov.quantity = qty
                 mov.before_qty = before_qty
                 mov.after_qty = after_qty
-                mov.unit_cost = float(item_doc.unit_cost or 0)
-                mov.total_cost = float(item_doc.total_cost or 0)
+                mov.unit_cost = 0.0 if ownership == "Client Supplied" else float(item_doc.unit_cost or 0)
+                mov.total_cost = 0.0 if ownership == "Client Supplied" else float(item_doc.total_cost or 0)
                 mov.reference_log = log_doc.name
                 mov.reference_material_entry = item_doc.name
                 mov.remarks = f"Auto-deducted on approval of {item_doc.name}"

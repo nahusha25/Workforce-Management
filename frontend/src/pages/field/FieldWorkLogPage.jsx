@@ -66,6 +66,7 @@ function newEmptyMaterial(defaultMat = '', defaultCost = 0) {
     _key: `mat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     material: defaultMat,
     usage_type: 'Site Stock',
+    stock_ownership: 'Company Owned',
     quantity: '',
     unit_cost: defaultCost || '',
     bill_photo: '',
@@ -322,8 +323,12 @@ export function FieldWorkLogPage() {
         name: m.name,
         material: m.material,
         usage_type: m.usage_type,
+        stock_ownership: m.stock_ownership || 'Company Owned',
         quantity: Number(m.quantity || 0),
-        unit_cost: Number(m.unit_cost || 0),
+        unit_cost:
+          m.usage_type === 'Site Stock' && m.stock_ownership === 'Client Supplied'
+            ? 0
+            : Number(m.unit_cost || 0),
         bill_photo: m.bill_photo,
       }));
 
@@ -775,37 +780,95 @@ export function FieldWorkLogPage() {
                       </div>
                     )}
 
-                    {/* Usage Type Toggle */}
+                    {/* Usage Type & Stock Source Toggle */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
-                        {['Site Stock', 'Local Purchase'].map((type) => (
-                          <button
-                            key={type}
-                            type="button"
-                            disabled={!isEditable}
-                            onClick={() => {
-                              const nextCost =
-                                type === 'Site Stock' && matMeta
-                                  ? matMeta.standard_unit_cost
-                                  : mat.unit_cost;
-                              updateMaterial(mat._key, { usage_type: type, unit_cost: nextCost });
-                            }}
-                            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
-                              mat.usage_type === type
-                                ? 'bg-indigo-600 text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {type === 'Site Stock' ? 'Consumed from Site Stock' : 'Local Purchase'}
-                          </button>
-                        ))}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+                          {['Site Stock', 'Local Purchase'].map((type) => (
+                            <button
+                              key={type}
+                              type="button"
+                              disabled={!isEditable}
+                              onClick={() => {
+                                const isClient = (mat.stock_ownership || 'Company Owned') === 'Client Supplied';
+                                const nextCost =
+                                  type === 'Site Stock'
+                                    ? isClient
+                                      ? 0
+                                      : matMeta?.standard_unit_cost ?? mat.unit_cost
+                                    : mat.unit_cost;
+                                updateMaterial(mat._key, { usage_type: type, unit_cost: nextCost });
+                              }}
+                              className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                                mat.usage_type === type
+                                  ? 'bg-indigo-600 text-white shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {type === 'Site Stock' ? 'Consumed from Site Stock' : 'Local Purchase'}
+                            </button>
+                          ))}
+                        </div>
+
+                        {mat.usage_type === 'Site Stock' && (
+                          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+                            {[
+                              { label: 'Company Stock', value: 'Company Owned' },
+                              { label: 'Client-Supplied', value: 'Client Supplied' },
+                            ].map((src) => {
+                              const active = (mat.stock_ownership || 'Company Owned') === src.value;
+                              return (
+                                <button
+                                  key={src.value}
+                                  type="button"
+                                  disabled={!isEditable}
+                                  onClick={() => {
+                                    const nextCost =
+                                      src.value === 'Client Supplied'
+                                        ? 0
+                                        : matMeta?.standard_unit_cost ?? mat.unit_cost;
+                                    updateMaterial(mat._key, {
+                                      stock_ownership: src.value,
+                                      unit_cost: nextCost,
+                                    });
+                                  }}
+                                  className={`px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                                    active
+                                      ? src.value === 'Client Supplied'
+                                        ? 'bg-amber-600 text-white shadow-xs'
+                                        : 'bg-slate-800 text-white shadow-xs'
+                                      : 'text-slate-600 hover:text-slate-900'
+                                  }`}
+                                >
+                                  {src.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
 
                       {mat.usage_type === 'Site Stock' && matMeta && (
-                        <Badge tone={matMeta.tracking_enabled ? 'indigo' : 'slate'}>
+                        <Badge
+                          tone={
+                            (mat.stock_ownership || 'Company Owned') === 'Client Supplied'
+                              ? 'amber'
+                              : matMeta.tracking_enabled
+                                ? 'indigo'
+                                : 'slate'
+                          }
+                        >
                           {matMeta.tracking_enabled
-                            ? `Available: ${matMeta.available_qty} ${matMeta.uom}`
-                            : 'Live stock tracking ready (Phase 4)'}
+                            ? `Available (${
+                                (mat.stock_ownership || 'Company Owned') === 'Client Supplied'
+                                  ? 'Client'
+                                  : 'Company'
+                              }): ${
+                                (mat.stock_ownership || 'Company Owned') === 'Client Supplied'
+                                  ? (matMeta.client_available_qty ?? 0)
+                                  : (matMeta.company_available_qty ?? matMeta.available_qty ?? 0)
+                              } ${matMeta.uom}`
+                            : 'Live stock tracking ready'}
                         </Badge>
                       )}
                     </div>

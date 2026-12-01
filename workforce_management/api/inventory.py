@@ -5,8 +5,22 @@ from workforce_management.api.master_data import _parse_payload, _require_authen
 from workforce_management.api.work_log import _save_image_file
 
 
-def _get_or_create_site_stock(site, material, reorder_level=None):
-    name = frappe.db.get_value("WF Site Stock", {"site": site, "material": material}, "name")
+VALID_OWNERSHIPS = {"Company Owned", "Client Supplied"}
+
+
+def _normalize_ownership(stock_ownership):
+    if stock_ownership in VALID_OWNERSHIPS:
+        return stock_ownership
+    return "Company Owned"
+
+
+def _get_or_create_site_stock(site, material, stock_ownership="Company Owned", reorder_level=None):
+    ownership = _normalize_ownership(stock_ownership)
+    name = frappe.db.get_value(
+        "WF Site Stock",
+        {"site": site, "material": material, "stock_ownership": ownership},
+        "name",
+    )
     if name:
         doc = frappe.get_doc("WF Site Stock", name)
         if reorder_level is not None and reorder_level != "":
@@ -16,6 +30,7 @@ def _get_or_create_site_stock(site, material, reorder_level=None):
     doc = frappe.new_doc("WF Site Stock")
     doc.site = site
     doc.material = material
+    doc.stock_ownership = ownership
     doc.current_qty = 0.0
     doc.reorder_level = float(reorder_level) if reorder_level not in (None, "") else 0.0
     doc.last_updated = now_datetime()
@@ -35,12 +50,18 @@ def _create_movement(
     reference_material_entry=None,
     challan_or_bill_photo=None,
     remarks="",
+    stock_ownership="Company Owned",
+    client_handover_ref=None,
 ):
-    if unit_cost is None:
+    ownership = _normalize_ownership(stock_ownership)
+    if ownership == "Client Supplied":
+        unit_cost = 0.0
+    elif unit_cost is None:
         unit_cost = float(frappe.db.get_value("WF Material", material, "standard_unit_cost") or 0)
 
     mov = frappe.new_doc("WF Material Movement")
     mov.movement_type = movement_type
+    mov.stock_ownership = ownership
     mov.material = material
     mov.from_site = from_site
     mov.to_site = to_site
@@ -51,6 +72,7 @@ def _create_movement(
     mov.total_cost = round(float(quantity) * float(unit_cost), 2)
     mov.reference_log = reference_log
     mov.reference_material_entry = reference_material_entry
+    mov.client_handover_ref = (client_handover_ref or "").strip() or None
     mov.remarks = (remarks or "").strip()
     mov.performed_by = frappe.session.user
     mov.movement_date = now_datetime()
@@ -70,12 +92,14 @@ def _create_movement(
 
 
 @frappe.whitelist()
-def get_inventory_dashboard(site=None, search=None, low_stock_only=False):
+def get_inventory_dashboard(site=None, search=None, low_stock_only=False, stock_ownership=None):
     _require_supervisor_or_above()
 
     filters = {}
     if site:
         filters["site"] = site
+    if stock_ownership in VALID_OWNERSHIPS:
+        filters["stock_ownership"] = stock_ownership
     if str(low_stock_only).lower() in ("1", "true", "yes"):
         filters["is_low_stock"] = 1
 
@@ -89,6 +113,7 @@ def get_inventory_dashboard(site=None, search=None, low_stock_only=False):
             "material",
             "material_name",
             "uom",
+            "stock_ownership",
             "current_qty",
             "reorder_level",
             "is_low_stock",
@@ -117,20 +142,24 @@ def get_inventory_dashboard(site=None, search=None, low_stock_only=False):
     all_stock = frappe.get_all(
         "WF Site Stock",
         filters={"site": site} if site else {},
-        fields=["current_qty", "is_low_stock", "valuation_amount"],
+        fields=["stock_ownership", "current_qty", "is_low_stock", "valuation_amount"],
     )
+
+    company_rows = [r for r in all_stock if (r.get("stock_ownership") or "Company Owned") == "Company Owned"]
+    client_rows = [r for r in all_stock if r.get("stock_ownership") == "Client Supplied"]
 
     summary = {
         "active_skus": len(all_stock),
         "low_stock_alerts": sum(1 for r in all_stock if r.get("is_low_stock")),
+        "company_skus": len(company_rows),
+        "company_low_stock_alerts": sum(1 for r in company_rows if r.get("is_low_stock")),
+        "client_skus": len(client_rows),
+        "client_low_stock_alerts": sum(1 for r in client_rows if r.get("is_low_stock")),
         "movements_today": int(movements_today or 0),
-        "estimated_stock_value": round(sum(float(r.get("valuation_amount") or 0) for r in all_stock), 2),
+        "estimated_stock_value": round(sum(float(r.get("valuation_amount") or 0) for r in company_rows), 2),
     }
 
-    mov_filters = {}
-    if site:
-        mov_filters = [["WF Material Movement", "from_site", "=", site]]
-    movements = get_stock_movements(site=site, limit=100)
+    movements = get_stock_movements(site=site, stock_ownership=stock_ownership, limit=100)
 
     sites = frappe.get_all(
         "WF Project Site",
@@ -155,13 +184,15 @@ def get_inventory_dashboard(site=None, search=None, low_stock_only=False):
 
 
 @frappe.whitelist()
-def get_stock_movements(site=None, material=None, movement_type=None, limit=100):
+def get_stock_movements(site=None, material=None, movement_type=None, stock_ownership=None, limit=100):
     _require_authenticated()
     filters = {}
     if material:
         filters["material"] = material
     if movement_type:
         filters["movement_type"] = movement_type
+    if stock_ownership in VALID_OWNERSHIPS:
+        filters["stock_ownership"] = stock_ownership
 
     or_filters = None
     if site:
@@ -177,6 +208,7 @@ def get_stock_movements(site=None, material=None, movement_type=None, limit=100)
         fields=[
             "name",
             "movement_type",
+            "stock_ownership",
             "material",
             "material_name",
             "uom",
@@ -191,6 +223,7 @@ def get_stock_movements(site=None, material=None, movement_type=None, limit=100)
             "total_cost",
             "reference_log",
             "reference_material_entry",
+            "client_handover_ref",
             "challan_or_bill_photo",
             "remarks",
             "performed_by",
@@ -213,6 +246,8 @@ def record_stock_inward(
     reorder_level=None,
     challan_or_bill_photo=None,
     remarks="",
+    stock_ownership=None,
+    client_handover_ref=None,
 ):
     _require_supervisor_or_above()
     data = _parse_payload(payload) if payload is not None else {}
@@ -224,6 +259,8 @@ def record_stock_inward(
     reorder_level = reorder_level if reorder_level is not None else data.get("reorder_level")
     challan_or_bill_photo = challan_or_bill_photo or data.get("challan_or_bill_photo")
     remarks = (remarks or data.get("remarks") or "").strip()
+    ownership = _normalize_ownership(stock_ownership or data.get("stock_ownership"))
+    client_handover_ref = client_handover_ref or data.get("client_handover_ref")
 
     if not site or not frappe.db.exists("WF Project Site", site):
         frappe.throw("Please select a valid project site.")
@@ -232,7 +269,12 @@ def record_stock_inward(
     if quantity <= 0:
         frappe.throw("Inward quantity must be greater than zero.")
 
-    stock_doc = _get_or_create_site_stock(site, material, reorder_level=reorder_level)
+    if ownership == "Client Supplied" and reorder_level in (None, ""):
+        reorder_level = 0.0
+
+    stock_doc = _get_or_create_site_stock(
+        site, material, stock_ownership=ownership, reorder_level=reorder_level
+    )
     before_qty = float(stock_doc.current_qty or 0)
     after_qty = round(before_qty + quantity, 3)
     stock_doc.current_qty = after_qty
@@ -243,11 +285,14 @@ def record_stock_inward(
     else:
         stock_doc.save(ignore_permissions=True)
 
-    resolved_unit_cost = (
-        float(unit_cost)
-        if unit_cost not in (None, "")
-        else float(frappe.db.get_value("WF Material", material, "standard_unit_cost") or 0)
-    )
+    if ownership == "Client Supplied":
+        resolved_unit_cost = 0.0
+    else:
+        resolved_unit_cost = (
+            float(unit_cost)
+            if unit_cost not in (None, "")
+            else float(frappe.db.get_value("WF Material", material, "standard_unit_cost") or 0)
+        )
 
     mov = _create_movement(
         movement_type="Inward",
@@ -258,7 +303,9 @@ def record_stock_inward(
         after_qty=after_qty,
         unit_cost=resolved_unit_cost,
         challan_or_bill_photo=challan_or_bill_photo,
-        remarks=remarks or "Stock inward receipt",
+        remarks=remarks or ("Client-supplied stock handover" if ownership == "Client Supplied" else "Stock inward receipt"),
+        stock_ownership=ownership,
+        client_handover_ref=client_handover_ref,
     )
     frappe.db.commit()
     return {"stock": stock_doc.as_dict(), "movement": mov.as_dict()}
@@ -272,6 +319,7 @@ def transfer_site_stock(
     material=None,
     quantity=None,
     remarks="",
+    stock_ownership=None,
 ):
     _require_supervisor_or_above()
     data = _parse_payload(payload) if payload is not None else {}
@@ -281,6 +329,12 @@ def transfer_site_stock(
     material = material or data.get("material")
     quantity = float(quantity if quantity is not None else (data.get("quantity") or 0))
     remarks = (remarks or data.get("remarks") or "").strip()
+    ownership = _normalize_ownership(stock_ownership or data.get("stock_ownership"))
+
+    if ownership == "Client Supplied":
+        frappe.throw(
+            "Client-supplied stock belongs to its project site and cannot be transferred to another site; use Return to Client instead."
+        )
 
     if not from_site or not frappe.db.exists("WF Project Site", from_site):
         frappe.throw("Please select a valid source site.")
@@ -293,7 +347,11 @@ def transfer_site_stock(
     if quantity <= 0:
         frappe.throw("Transfer quantity must be greater than zero.")
 
-    src_name = frappe.db.get_value("WF Site Stock", {"site": from_site, "material": material}, "name")
+    src_name = frappe.db.get_value(
+        "WF Site Stock",
+        {"site": from_site, "material": material, "stock_ownership": ownership},
+        "name",
+    )
     if not src_name:
         frappe.throw("No stock record found at the source site for this material.")
 
@@ -309,7 +367,7 @@ def transfer_site_stock(
     src_doc.last_updated = now_datetime()
     src_doc.save(ignore_permissions=True)
 
-    dst_doc = _get_or_create_site_stock(to_site, material)
+    dst_doc = _get_or_create_site_stock(to_site, material, stock_ownership=ownership)
     dst_doc.current_qty = round(float(dst_doc.current_qty or 0) + quantity, 3)
     dst_doc.last_updated = now_datetime()
     if dst_doc.is_new():
@@ -326,6 +384,7 @@ def transfer_site_stock(
         before_qty=src_before,
         after_qty=src_after,
         remarks=remarks or f"Transferred from {src_doc.site_name or from_site} to {dst_doc.site_name or to_site}",
+        stock_ownership=ownership,
     )
     frappe.db.commit()
     return {
@@ -333,6 +392,67 @@ def transfer_site_stock(
         "to_stock": dst_doc.as_dict(),
         "movement": mov.as_dict(),
     }
+
+
+@frappe.whitelist()
+def return_client_stock(
+    payload=None,
+    site=None,
+    material=None,
+    quantity=None,
+    client_handover_ref=None,
+    remarks="",
+):
+    _require_supervisor_or_above()
+    data = _parse_payload(payload) if payload is not None else {}
+
+    site = site or data.get("site")
+    material = material or data.get("material")
+    quantity = float(quantity if quantity is not None else (data.get("quantity") or 0))
+    client_handover_ref = client_handover_ref or data.get("client_handover_ref")
+    remarks = (remarks or data.get("remarks") or "").strip()
+
+    if not site or not frappe.db.exists("WF Project Site", site):
+        frappe.throw("Please select a valid project site.")
+    if not material or not frappe.db.exists("WF Material", material):
+        frappe.throw("Please select a valid material.")
+    if quantity <= 0:
+        frappe.throw("Return quantity must be greater than zero.")
+
+    stock_name = frappe.db.get_value(
+        "WF Site Stock",
+        {"site": site, "material": material, "stock_ownership": "Client Supplied"},
+        "name",
+    )
+    if not stock_name:
+        frappe.throw("No client-supplied stock record found at this site for the selected material.")
+
+    stock_doc = frappe.get_doc("WF Site Stock", stock_name)
+    before_qty = float(stock_doc.current_qty or 0)
+    if before_qty < quantity:
+        frappe.throw(
+            f"Insufficient client-supplied stock at {stock_doc.site_name or site}: available {before_qty}, requested {quantity}."
+        )
+
+    after_qty = round(before_qty - quantity, 3)
+    stock_doc.current_qty = after_qty
+    stock_doc.last_updated = now_datetime()
+    stock_doc.save(ignore_permissions=True)
+
+    mov = _create_movement(
+        movement_type="Return to Client",
+        material=material,
+        quantity=quantity,
+        from_site=site,
+        before_qty=before_qty,
+        after_qty=after_qty,
+        unit_cost=0.0,
+        remarks=remarks or f"Returned unused client-supplied stock from {stock_doc.site_name or site}",
+        stock_ownership="Client Supplied",
+        client_handover_ref=client_handover_ref,
+    )
+    frappe.db.commit()
+    return {"stock": stock_doc.as_dict(), "movement": mov.as_dict()}
 
 
 @frappe.whitelist()
@@ -344,6 +464,7 @@ def adjust_site_stock(
     quantity=None,
     reorder_level=None,
     remarks="",
+    stock_ownership=None,
 ):
     _require_supervisor_or_above()
     data = _parse_payload(payload) if payload is not None else {}
@@ -354,6 +475,7 @@ def adjust_site_stock(
     quantity = float(quantity if quantity is not None else (data.get("quantity") or 0))
     reorder_level = reorder_level if reorder_level is not None else data.get("reorder_level")
     remarks = (remarks or data.get("remarks") or "").strip()
+    ownership = _normalize_ownership(stock_ownership or data.get("stock_ownership"))
 
     if not site or not frappe.db.exists("WF Project Site", site):
         frappe.throw("Please select a valid project site.")
@@ -362,7 +484,9 @@ def adjust_site_stock(
     if not remarks:
         frappe.throw("Remarks are mandatory for manual stock adjustments.")
 
-    stock_doc = _get_or_create_site_stock(site, material, reorder_level=reorder_level)
+    stock_doc = _get_or_create_site_stock(
+        site, material, stock_ownership=ownership, reorder_level=reorder_level
+    )
     before_qty = float(stock_doc.current_qty or 0)
 
     if adjustment_mode == "Add":
@@ -399,6 +523,7 @@ def adjust_site_stock(
         before_qty=before_qty,
         after_qty=after_qty,
         remarks=remarks,
+        stock_ownership=ownership,
     )
     frappe.db.commit()
     return {"stock": stock_doc.as_dict(), "movement": mov.as_dict()}

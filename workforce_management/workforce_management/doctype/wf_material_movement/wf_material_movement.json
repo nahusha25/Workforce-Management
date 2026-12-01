@@ -6,6 +6,7 @@
  "engine": "InnoDB",
  "field_order": [
   "movement_type",
+  "stock_ownership",
   "material",
   "material_name",
   "uom",
@@ -22,6 +23,7 @@
   "section_break_refs",
   "reference_log",
   "reference_material_entry",
+  "client_handover_ref",
   "challan_or_bill_photo",
   "remarks",
   "performed_by",
@@ -34,7 +36,16 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Movement Type",
-   "options": "Inward\nInter-Site Transfer\nWork Consumption\nReturn to Store\nAdjustment",
+   "options": "Inward\nInter-Site Transfer\nWork Consumption\nReturn to Store\nReturn to Client\nAdjustment",
+   "reqd": 1
+  },
+  {
+   "default": "Company Owned",
+   "fieldname": "stock_ownership",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Stock Ownership",
+   "options": "Company Owned\nClient Supplied",
    "reqd": 1
   },
   {
@@ -145,6 +156,11 @@
    "fieldtype": "Link",
    "label": "Reference Material Entry",
    "options": "WF Work Material Entry"
+  },
+  {
+   "fieldname": "client_handover_ref",
+   "fieldtype": "Data",
+   "label": "Client Handover / Gate Pass Ref"
   },
   {
    "fieldname": "challan_or_bill_photo",

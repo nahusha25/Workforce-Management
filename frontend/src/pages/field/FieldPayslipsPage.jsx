@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Wallet, ChevronDown, ChevronUp, Calendar, Receipt } from 'lucide-react';
+import { Wallet, ChevronDown, ChevronUp, Calendar, Receipt, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
 import { Card, EmptyState, Skeleton, StatusBadge } from '@/components/ui';
@@ -9,12 +9,16 @@ const formatINR = (val) =>
 
 export function FieldPayslipsPage() {
   const [payslips, setPayslips] = useState([]);
+  const [employeeInfo, setEmployeeInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState({});
 
   useEffect(() => {
     callMethod('workforce_management.api.payroll.get_my_payslips')
-      .then((res) => setPayslips(res?.payslips || []))
+      .then((res) => {
+        setPayslips(res?.payslips || []);
+        setEmployeeInfo(res?.employee || null);
+      })
       .catch((err) => toast.error(err.message || 'Failed to load payslips'))
       .finally(() => setLoading(false));
   }, []);
@@ -29,6 +33,16 @@ export function FieldPayslipsPage() {
           Approved &amp; paid wage statements with local purchase reimbursements
         </p>
       </div>
+
+      {employeeInfo?.subcontractor_name && (
+        <div className="flex items-center gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+          <Building2 className="h-4 w-4 text-amber-600 shrink-0" />
+          <span>
+            Payroll settled through <strong>{employeeInfo.subcontractor_name}</strong>. Your attendance and shift
+            hours below are tracked for auditability.
+          </span>
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-3">

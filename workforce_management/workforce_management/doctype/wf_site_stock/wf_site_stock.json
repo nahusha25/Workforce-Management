@@ -10,6 +10,7 @@
   "material",
   "material_name",
   "uom",
+  "stock_ownership",
   "column_break_balances",
   "current_qty",
   "reorder_level",
@@ -56,6 +57,15 @@
    "fieldtype": "Data",
    "label": "UOM",
    "read_only": 1
+  },
+  {
+   "default": "Company Owned",
+   "fieldname": "stock_ownership",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Stock Ownership",
+   "options": "Company Owned\nClient Supplied",
+   "reqd": 1
   },
   {
    "fieldname": "column_break_balances",

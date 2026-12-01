@@ -25,6 +25,7 @@ import {
   Wallet,
   Receipt,
   Search,
+  Briefcase,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { callMethod } from '@/lib/api';
@@ -119,6 +120,7 @@ function getNavGroups(role) {
           { to: '/admin/work-orders', label: 'Work Orders', icon: ClipboardList },
           { to: '/admin/materials', label: 'Materials Catalogue', icon: Package },
           { to: '/admin/employees', label: 'Employees', icon: Users },
+          { to: '/admin/subcontractors', label: 'Subcontractors', icon: Briefcase },
         ],
       },
       {

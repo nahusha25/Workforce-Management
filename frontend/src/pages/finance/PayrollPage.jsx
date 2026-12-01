@@ -9,15 +9,22 @@ import {
   Receipt,
   Users,
   Edit3,
+  Building2,
+  ChevronDown,
+  ChevronUp,
+  Printer,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { cn, formatINR } from '@/lib/utils';
 import {
+  Badge,
   Button,
   Card,
   DataTable,
   EmployeeAvatar,
+  EmptyState,
   FormField,
   Input,
   KpiCardSkeleton,
@@ -33,7 +40,16 @@ export function PayrollPage() {
   const [summary, setSummary] = useState({});
   const [sites, setSites] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('runs'); // 'runs' | 'subcontractors'
   const [statusFilter, setStatusFilter] = useState('all');
+
+  // Subcontractor Payouts state
+  const [subPayouts, setSubPayouts] = useState([]);
+  const [subLoading, setSubLoading] = useState(false);
+  const [expandedPayoutKey, setExpandedPayoutKey] = useState(null);
+  const [payRefMap, setPayRefMap] = useState({});
+  const [markingPaidKey, setMarkingPaidKey] = useState(null);
+  const [statementPayout, setStatementPayout] = useState(null);
 
   // Generate Drawer
   const [genOpen, setGenOpen] = useState(false);
@@ -79,9 +95,41 @@ export function PayrollPage() {
     }
   }, [sites]);
 
+  const loadSubcontractorPayouts = useCallback(async () => {
+    setSubLoading(true);
+    try {
+      const data = await callMethod('workforce_management.api.payroll.get_subcontractor_payouts');
+      setSubPayouts(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(err.message || 'Failed to load subcontractor payouts');
+    } finally {
+      setSubLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadRuns();
-  }, [loadRuns]);
+    loadSubcontractorPayouts();
+  }, [loadRuns, loadSubcontractorPayouts]);
+
+  const handleMarkCompanyPaid = async (payout) => {
+    const key = `${payout.payroll_run}::${payout.subcontractor}`;
+    setMarkingPaidKey(key);
+    try {
+      await callMethod('workforce_management.api.payroll.mark_subcontractor_payout_paid', {
+        payroll_run: payout.payroll_run,
+        subcontractor: payout.subcontractor,
+        payment_reference: payRefMap[key] || '',
+      });
+      toast.success(`Marked ${payout.company_details?.company_name || payout.subcontractor} as Paid`);
+      loadSubcontractorPayouts();
+      loadRuns();
+    } catch (err) {
+      toast.error(err.message || 'Failed to mark company paid');
+    } finally {
+      setMarkingPaidKey(null);
+    }
+  };
 
   const handlePreview = async () => {
     setPreviewLoading(true);
@@ -117,6 +165,7 @@ export function PayrollPage() {
       setDetailData(detail);
       setDetailOpen(true);
       loadRuns();
+      loadSubcontractorPayouts();
     } catch (err) {
       toast.error(err.message || 'Failed to create payroll run');
     } finally {
@@ -167,6 +216,7 @@ export function PayrollPage() {
       setDetailData(detail);
       toast.success('Payroll run approved');
       loadRuns();
+      loadSubcontractorPayouts();
     } catch (err) {
       toast.error(err.message || 'Approval failed');
     } finally {
@@ -184,6 +234,7 @@ export function PayrollPage() {
       setDetailData(detail);
       toast.success('Payroll run marked as Paid');
       loadRuns();
+      loadSubcontractorPayouts();
     } catch (err) {
       toast.error(err.message || 'Failed to mark as paid');
     } finally {
@@ -320,28 +371,223 @@ export function PayrollPage() {
         </div>
       )}
 
-      {/* Runs Table */}
-      <DataTable
-        columns={columns}
-        data={filteredRuns}
-        loading={loading}
-        searchPlaceholder="Search by Run ID or Site..."
-        searchKeys={['name', 'project_site', 'status']}
-        filters={[
-          { label: 'All', value: 'all' },
-          { label: 'Draft', value: 'Draft' },
-          { label: 'Approved', value: 'Approved' },
-          { label: 'Paid', value: 'Paid' },
-        ]}
-        activeFilter={statusFilter}
-        onFilterChange={setStatusFilter}
-        onRowClick={(r) => openRunDetail(r.name)}
-        emptyIcon={Users}
-        emptyTitle="No payroll runs yet"
-        emptyDescription="Generate a payroll run to calculate attendance wages and local purchase reimbursements."
-        emptyActionLabel="Generate Payroll Run"
-        onEmptyAction={() => setGenOpen(true)}
-      />
+      {/* Top Tabs */}
+      <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+        <button
+          type="button"
+          onClick={() => setActiveTab('runs')}
+          className={cn(
+            'px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
+            activeTab === 'runs'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          )}
+        >
+          Employee Payroll
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('subcontractors')}
+          className={cn(
+            'px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5',
+            activeTab === 'subcontractors'
+              ? 'bg-white text-slate-900 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          )}
+        >
+          <Building2 className="h-3.5 w-3.5" />
+          Subcontractor Payouts
+          {subPayouts.length > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-mono-num">
+              {subPayouts.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'runs' ? (
+        <DataTable
+          columns={columns}
+          data={filteredRuns}
+          loading={loading}
+          searchPlaceholder="Search by Run ID or Site..."
+          searchKeys={['name', 'project_site', 'status']}
+          filters={[
+            { label: 'All', value: 'all' },
+            { label: 'Draft', value: 'Draft' },
+            { label: 'Approved', value: 'Approved' },
+            { label: 'Paid', value: 'Paid' },
+          ]}
+          activeFilter={statusFilter}
+          onFilterChange={setStatusFilter}
+          onRowClick={(r) => openRunDetail(r.name)}
+          emptyIcon={Users}
+          emptyTitle="No payroll runs yet"
+          emptyDescription="Generate a payroll run to calculate attendance wages and local purchase reimbursements."
+          emptyActionLabel="Generate Payroll Run"
+          onEmptyAction={() => setGenOpen(true)}
+        />
+      ) : (
+        <div className="space-y-3">
+          {subLoading ? (
+            <Card className="p-8 text-center text-sm text-slate-500">Loading subcontractor payouts...</Card>
+          ) : subPayouts.length === 0 ? (
+            <Card className="p-6">
+              <EmptyState
+                icon={Building2}
+                title="No subcontractor payouts yet"
+                description="When Contract employees linked to a Subcontractor company are included in a payroll run, their aggregated company payout appears here."
+              />
+            </Card>
+          ) : (
+            subPayouts.map((payout) => {
+              const key = `${payout.payroll_run}::${payout.subcontractor}`;
+              const isExpanded = expandedPayoutKey === key;
+              const comp = payout.company_details || {};
+              return (
+                <Card key={key} className="overflow-hidden">
+                  <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div
+                      className="flex items-start gap-3 cursor-pointer flex-1"
+                      onClick={() => setExpandedPayoutKey(isExpanded ? null : key)}
+                    >
+                      <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+                        <Building2 className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-semibold text-slate-900">{comp.company_name || payout.subcontractor}</h3>
+                          <StatusBadge status={payout.status} />
+                          <Badge tone="indigo">{payout.payroll_run}</Badge>
+                        </div>
+                        <p className="text-xs text-slate-500 font-mono-num">
+                          {payout.period_start} → {payout.period_end} · {payout.worker_count} worker
+                          {payout.worker_count === 1 ? '' : 's'} · {payout.total_days} days · {payout.total_hours} hrs
+                          (OT {payout.total_overtime_hours} hrs)
+                        </p>
+                        {comp.gstin && (
+                          <p className="text-[11px] text-slate-400 font-mono-num">GSTIN: {comp.gstin}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 shrink-0">
+                      <div className="text-right mr-2">
+                        <p className="text-[11px] text-slate-400">Company Payable</p>
+                        <p className="text-lg font-bold text-slate-900 font-mono-num">
+                          {formatINR(payout.total_payable)}
+                        </p>
+                      </div>
+
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setStatementPayout(payout)}
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        Print Statement
+                      </Button>
+
+                      {payout.status === 'Approved' && (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            className="w-36 h-8 text-xs"
+                            placeholder="UTR / Ref #"
+                            value={payRefMap[key] || ''}
+                            onChange={(e) => setPayRefMap((prev) => ({ ...prev, [key]: e.target.value }))}
+                          />
+                          <Button
+                            size="sm"
+                            loading={markingPaidKey === key}
+                            onClick={() => handleMarkCompanyPaid(payout)}
+                          >
+                            <Banknote className="h-3.5 w-3.5" />
+                            Mark Company Paid
+                          </Button>
+                        </div>
+                      )}
+
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => setExpandedPayoutKey(isExpanded ? null : key)}
+                      >
+                        {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="border-t border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                      <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
+                        <table className="w-full text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                              <th className="py-2 px-3">Worker</th>
+                              <th className="py-2 px-3">Basis / Rate</th>
+                              <th className="py-2 px-3 text-right">Days</th>
+                              <th className="py-2 px-3 text-right">Total Hrs (OT)</th>
+                              <th className="py-2 px-3 text-right">Base Pay</th>
+                              <th className="py-2 px-3 text-right">OT Pay</th>
+                              <th className="py-2 px-3 text-right">Reimb.</th>
+                              <th className="py-2 px-3 text-right">Net</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {(payout.workers || []).map((w) => (
+                              <tr key={w.name}>
+                                <td className="py-2 px-3 font-medium text-slate-900">
+                                  {w.employee_name}
+                                  <span className="block text-[10px] font-mono-num text-slate-400">{w.name}</span>
+                                </td>
+                                <td className="py-2 px-3 font-mono-num text-slate-600">
+                                  {w.pay_basis} @ {formatINR(w.pay_rate)}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono-num">{w.days_worked}</td>
+                                <td className="py-2 px-3 text-right font-mono-num">
+                                  {w.total_hours}h ({w.overtime_hours}h)
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono-num">{formatINR(w.base_pay)}</td>
+                                <td className="py-2 px-3 text-right font-mono-num">{formatINR(w.overtime_pay)}</td>
+                                <td className="py-2 px-3 text-right font-mono-num text-amber-700">
+                                  {formatINR(w.local_purchase_reimbursement)}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono-num font-semibold text-slate-900">
+                                  {formatINR(w.net_pay)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                          <tfoot>
+                            <tr className="bg-slate-50 border-t border-slate-200 font-semibold">
+                              <td colSpan={4} className="py-2 px-3 text-slate-700">
+                                Company Subtotal ({payout.worker_count} workers)
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono-num">{formatINR(payout.total_base_pay)}</td>
+                              <td className="py-2 px-3 text-right font-mono-num">{formatINR(payout.total_overtime_pay)}</td>
+                              <td className="py-2 px-3 text-right font-mono-num text-amber-700">
+                                {formatINR(payout.total_reimbursements)}
+                              </td>
+                              <td className="py-2 px-3 text-right font-mono-num text-indigo-700">
+                                {formatINR(payout.total_payable)}
+                              </td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                      {comp.bank_details && (
+                        <p className="text-xs text-slate-600">
+                          <span className="font-semibold">Bank / UPI:</span> {comp.bank_details}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              );
+            })
+          )}
+        </div>
+      )}
 
       {/* Generate Payroll Drawer */}
       <SlideOverDrawer
@@ -649,6 +895,102 @@ export function PayrollPage() {
           </div>
         )}
       </SlideOverDrawer>
+
+      {/* Print Settlement Statement Modal */}
+      {statementPayout && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-6 space-y-5 print:shadow-none print:border-0">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                  Subcontractor Settlement Statement
+                </p>
+                <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                  {statementPayout.company_details?.company_name || statementPayout.subcontractor}
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Payroll Run: <span className="font-mono-num font-semibold">{statementPayout.payroll_run}</span> ·
+                  Period:{' '}
+                  <span className="font-mono-num">
+                    {statementPayout.period_start} to {statementPayout.period_end}
+                  </span>
+                </p>
+                {statementPayout.company_details?.gstin && (
+                  <p className="text-xs text-slate-500 font-mono-num">
+                    GSTIN: {statementPayout.company_details.gstin}
+                  </p>
+                )}
+                {statementPayout.company_details?.contact_person && (
+                  <p className="text-xs text-slate-500">
+                    Attn: {statementPayout.company_details.contact_person}{' '}
+                    {statementPayout.company_details.mobile ? `(${statementPayout.company_details.mobile})` : ''}
+                  </p>
+                )}
+              </div>
+              <div className="flex items-center gap-2 print:hidden">
+                <Button size="sm" onClick={() => window.print()}>
+                  <Printer className="h-3.5 w-3.5" />
+                  Print / PDF
+                </Button>
+                <Button size="icon" variant="ghost" onClick={() => setStatementPayout(null)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                    <th className="py-2 px-3">Worker</th>
+                    <th className="py-2 px-3 text-right">Days</th>
+                    <th className="py-2 px-3 text-right">Hrs (OT)</th>
+                    <th className="py-2 px-3 text-right">Base</th>
+                    <th className="py-2 px-3 text-right">OT (1×)</th>
+                    <th className="py-2 px-3 text-right">Reimb.</th>
+                    <th className="py-2 px-3 text-right">Net Payable</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(statementPayout.workers || []).map((w) => (
+                    <tr key={w.name}>
+                      <td className="py-2 px-3 font-medium text-slate-900">{w.employee_name}</td>
+                      <td className="py-2 px-3 text-right font-mono-num">{w.days_worked}</td>
+                      <td className="py-2 px-3 text-right font-mono-num">
+                        {w.total_hours}h ({w.overtime_hours}h)
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono-num">{formatINR(w.base_pay)}</td>
+                      <td className="py-2 px-3 text-right font-mono-num">{formatINR(w.overtime_pay)}</td>
+                      <td className="py-2 px-3 text-right font-mono-num">{formatINR(w.local_purchase_reimbursement)}</td>
+                      <td className="py-2 px-3 text-right font-mono-num font-semibold">{formatINR(w.net_pay)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <div className="text-xs text-slate-600 space-y-1">
+                <p>
+                  <span className="font-semibold">Status:</span> {statementPayout.status}
+                </p>
+                {statementPayout.company_details?.bank_details && (
+                  <p>
+                    <span className="font-semibold">Payout Bank / UPI:</span>{' '}
+                    {statementPayout.company_details.bank_details}
+                  </p>
+                )}
+              </div>
+              <div className="text-right">
+                <p className="text-xs text-slate-500">Total Amount Payable</p>
+                <p className="text-2xl font-bold text-slate-900 font-mono-num">
+                  {formatINR(statementPayout.total_payable)}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

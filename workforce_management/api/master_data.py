@@ -3,6 +3,7 @@ import frappe
 
 
 ADMIN_ROLES = {"Administrator", "System Manager"}
+ADMIN_OR_DIRECTOR_ROLES = {"Administrator", "System Manager", "Director"}
 
 
 def check_app_permission():
@@ -21,6 +22,15 @@ def _require_admin():
     user_roles = set(frappe.get_roles(frappe.session.user))
     if not (user_roles & ADMIN_ROLES):
         frappe.throw("Administrator access required for this action.", frappe.PermissionError)
+
+
+def _require_admin_or_director():
+    _require_authenticated()
+    if frappe.session.user == "Administrator":
+        return
+    user_roles = set(frappe.get_roles(frappe.session.user))
+    if not (user_roles & ADMIN_OR_DIRECTOR_ROLES):
+        frappe.throw("Administrator or Director access required for this action.", frappe.PermissionError)
 
 
 def _parse_payload(data):
@@ -78,9 +88,14 @@ def get_current_user_context():
     employee = frappe.db.get_value(
         "WF Employee",
         {"user": user},
-        ["name", "employee_code", "full_name", "system_role", "status"],
+        ["name", "employee_code", "full_name", "system_role", "classification", "subcontractor", "status"],
         as_dict=True,
     )
+    if employee and employee.get("subcontractor"):
+        employee["subcontractor_name"] = (
+            frappe.db.get_value("WF Subcontractor", employee["subcontractor"], "company_name")
+            or employee["subcontractor"]
+        )
 
     return {
         "user": user,
@@ -136,6 +151,97 @@ def save_client(data):
 @frappe.whitelist()
 def delete_client(name):
     return _delete_doc("WF Client", name)
+
+
+# ---------------- Subcontractors ----------------
+SUBCONTRACTOR_FIELDS = [
+    "company_name",
+    "contact_person",
+    "mobile",
+    "email",
+    "gstin",
+    "bank_details",
+    "default_billing_basis",
+    "status",
+    "notes",
+]
+
+
+@frappe.whitelist()
+def get_subcontractors(status=None):
+    _require_authenticated()
+    filters = {}
+    if status:
+        filters["status"] = status
+    rows = frappe.get_all(
+        "WF Subcontractor",
+        filters=filters,
+        fields=["name", *SUBCONTRACTOR_FIELDS, "modified"],
+        order_by="modified desc",
+    )
+    headcounts = {}
+    for emp in frappe.get_all(
+        "WF Employee",
+        filters={"status": "Active", "classification": "Contract", "subcontractor": ["!=", ""]},
+        fields=["subcontractor"],
+    ):
+        sc = emp.get("subcontractor")
+        if sc:
+            headcounts[sc] = headcounts.get(sc, 0) + 1
+    for r in rows:
+        r["active_headcount"] = headcounts.get(r["name"], 0)
+    return rows
+
+
+@frappe.whitelist()
+def create_subcontractor(data):
+    _require_admin_or_director()
+    payload = _parse_payload(data)
+    doc = frappe.new_doc("WF Subcontractor")
+    for field in SUBCONTRACTOR_FIELDS:
+        if field in payload:
+            doc.set(field, payload[field])
+    doc.insert(ignore_permissions=True)
+    frappe.db.commit()
+    res = doc.as_dict()
+    res["active_headcount"] = 0
+    return res
+
+
+@frappe.whitelist()
+def update_subcontractor(data):
+    _require_admin_or_director()
+    payload = _parse_payload(data)
+    name = payload.get("name")
+    if not name or not frappe.db.exists("WF Subcontractor", name):
+        frappe.throw(f"WF Subcontractor '{name}' not found.", frappe.DoesNotExistError)
+    doc = frappe.get_doc("WF Subcontractor", name)
+    for field in SUBCONTRACTOR_FIELDS:
+        if field in payload and field != "company_name":
+            doc.set(field, payload[field])
+    doc.save(ignore_permissions=True)
+    frappe.db.commit()
+    res = doc.as_dict()
+    res["active_headcount"] = frappe.db.count(
+        "WF Employee",
+        {"status": "Active", "classification": "Contract", "subcontractor": doc.name},
+    )
+    return res
+
+
+@frappe.whitelist()
+def delete_subcontractor(name):
+    _require_admin_or_director()
+    if not name or not frappe.db.exists("WF Subcontractor", name):
+        frappe.throw(f"WF Subcontractor '{name}' not found.", frappe.DoesNotExistError)
+    linked = frappe.db.count("WF Employee", {"subcontractor": name})
+    if linked:
+        frappe.throw(
+            f"Cannot delete subcontractor '{name}' because {linked} employee(s) are linked to it. Unlink them first."
+        )
+    frappe.delete_doc("WF Subcontractor", name, ignore_permissions=True)
+    frappe.db.commit()
+    return {"deleted": True, "name": name}
 
 
 # ---------------- Projects ----------------
@@ -194,9 +300,25 @@ def delete_site(name):
 @frappe.whitelist()
 def list_supervisor_users():
     _require_authenticated()
+    emp_users = frappe.get_all(
+        "WF Employee",
+        filters={"user": ["!=", ""]},
+        pluck="user",
+    )
+    role_users = frappe.get_all(
+        "Has Role",
+        filters={
+            "parenttype": "User",
+            "role": ["in", ["Field Employee", "Supervisor", "Director"]],
+        },
+        pluck="parent",
+    )
+    wf_users = sorted({u for u in (emp_users + role_users) if u and u not in ("Administrator", "Guest")})
+    if not wf_users:
+        return []
     return frappe.get_all(
         "User",
-        filters={"enabled": 1, "name": ["not in", ["Guest"]]},
+        filters={"enabled": 1, "name": ["in", wf_users]},
         fields=["name", "full_name", "email"],
         order_by="full_name asc",
     )
@@ -292,11 +414,15 @@ def list_employees():
         "WF Employee",
         fields=[
             "name", "employee_code", "full_name", "mobile_number", "email", "user",
-            "system_role", "classification", "trade_roles", "pay_basis", "pay_rate",
+            "system_role", "classification", "subcontractor", "trade_roles", "pay_basis", "pay_rate",
             "supervisor", "status", "modified",
         ],
         order_by="modified desc",
     )
+    subcontractor_names = {
+        s["name"]: s["company_name"]
+        for s in frappe.get_all("WF Subcontractor", fields=["name", "company_name"])
+    }
     site_rows = frappe.get_all(
         "WF Employee Site",
         fields=["parent", "site", "site_name"],
@@ -307,6 +433,8 @@ def list_employees():
 
     for emp in employees:
         emp["assigned_sites"] = sites_by_emp.get(emp["name"], [])
+        sc = emp.get("subcontractor") or ""
+        emp["subcontractor_name"] = subcontractor_names.get(sc, sc) if sc else ""
 
     return employees
 
@@ -324,12 +452,17 @@ def save_employee(data):
 
     fields = [
         "employee_code", "full_name", "mobile_number", "email", "user",
-        "system_role", "classification", "trade_roles", "pay_basis",
+        "system_role", "classification", "subcontractor", "trade_roles", "pay_basis",
         "pay_rate", "supervisor", "status",
     ]
     for f in fields:
         if f in payload:
             doc.set(f, payload[f])
+
+    if doc.classification != "Contract":
+        doc.subcontractor = None
+    elif not doc.subcontractor:
+        doc.subcontractor = None
 
     if "assigned_sites" in payload and isinstance(payload["assigned_sites"], list):
         doc.set("assigned_sites", [])

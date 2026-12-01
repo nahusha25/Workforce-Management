@@ -27,9 +27,13 @@ def _compute_employee_payroll_rows(period_start, period_end, project_site=None):
     active_employees = frappe.get_all(
         "WF Employee",
         filters={"status": "Active", "system_role": ["in", ["Field Employee", "Supervisor"]]},
-        fields=["name", "employee_code", "full_name", "pay_basis", "pay_rate", "classification"],
+        fields=["name", "employee_code", "full_name", "pay_basis", "pay_rate", "classification", "subcontractor"],
         order_by="full_name asc",
     )
+    subcontractor_names = {
+        s["name"]: s["company_name"]
+        for s in frappe.get_all("WF Subcontractor", fields=["name", "company_name"])
+    }
 
     if project_site:
         assigned_emps = set(
@@ -150,12 +154,18 @@ def _compute_employee_payroll_rows(period_start, period_end, project_site=None):
         overtime_pay = round(overtime_pay, 2)
         net_pay = round(base_pay + overtime_pay + local_purchase_reimbursement, 2)
 
+        sc = emp.get("subcontractor") if (emp.get("classification") == "Contract" and emp.get("subcontractor")) else None
+        payout_recipient = "Subcontractor" if sc else "Employee"
+
         rows.append(
             {
                 "employee": emp["name"],
                 "employee_code": emp.get("employee_code") or emp["name"],
                 "employee_name": emp.get("full_name") or emp["name"],
                 "classification": emp.get("classification") or "Regular",
+                "subcontractor": sc or "",
+                "subcontractor_name": subcontractor_names.get(sc, sc) if sc else "",
+                "payout_recipient": payout_recipient,
                 "pay_basis": pay_basis,
                 "pay_rate": pay_rate,
                 "days_worked": days_worked,
@@ -260,6 +270,8 @@ def create_payroll_run(period_start, period_end, project_site=None, notes=""):
         ps = frappe.new_doc("WF Payslip")
         ps.payroll_run = run_doc.name
         ps.employee = r["employee"]
+        ps.subcontractor = r.get("subcontractor") or None
+        ps.payout_recipient = r.get("payout_recipient") or "Employee"
         ps.period_start = period_start
         ps.period_end = period_end
         ps.pay_basis = r["pay_basis"]
@@ -359,6 +371,8 @@ def get_payroll_run_detail(run_name):
             "payroll_run",
             "employee",
             "employee_name",
+            "subcontractor",
+            "payout_recipient",
             "period_start",
             "period_end",
             "pay_basis",
@@ -378,6 +392,13 @@ def get_payroll_run_detail(run_name):
         ],
         order_by="employee_name asc",
     )
+    sc_names = {
+        s["name"]: s["company_name"]
+        for s in frappe.get_all("WF Subcontractor", fields=["name", "company_name"])
+    }
+    for ps in payslips:
+        sc = ps.get("subcontractor") or ""
+        ps["subcontractor_name"] = sc_names.get(sc, sc) if sc else ""
     return {"run": run_doc, "payslips": payslips}
 
 
@@ -532,6 +553,8 @@ def get_my_payslips():
         fields=[
             "name",
             "payroll_run",
+            "subcontractor",
+            "payout_recipient",
             "period_start",
             "period_end",
             "pay_basis",
@@ -570,4 +593,196 @@ def get_my_payslips():
             ps["reimbursement_items"] = []
         ps.pop("reimbursed_entries_json", None)
 
-    return {"employee": {"name": emp.name, "full_name": emp.full_name}, "payslips": payslips}
+    sc_name = ""
+    if getattr(emp, "subcontractor", None):
+        sc_name = frappe.db.get_value("WF Subcontractor", emp.subcontractor, "company_name") or emp.subcontractor
+
+    return {
+        "employee": {
+            "name": emp.name,
+            "full_name": emp.full_name,
+            "classification": emp.classification,
+            "subcontractor": getattr(emp, "subcontractor", None) or "",
+            "subcontractor_name": sc_name,
+        },
+        "payslips": payslips,
+    }
+
+
+@frappe.whitelist()
+def get_subcontractor_payouts(payroll_run=None, month=None, subcontractor=None):
+    _require_finance_access()
+    filters = {"payout_recipient": "Subcontractor"}
+    if payroll_run:
+        filters["payroll_run"] = payroll_run
+    if subcontractor:
+        filters["subcontractor"] = subcontractor
+
+    payslips = frappe.get_all(
+        "WF Payslip",
+        filters=filters,
+        fields=[
+            "name",
+            "payroll_run",
+            "employee",
+            "employee_name",
+            "subcontractor",
+            "period_start",
+            "period_end",
+            "pay_basis",
+            "pay_rate",
+            "days_worked",
+            "verified_days",
+            "total_hours",
+            "overtime_hours",
+            "base_pay",
+            "overtime_pay",
+            "local_purchase_reimbursement",
+            "bonus",
+            "deductions",
+            "net_pay",
+            "status",
+            "remarks",
+        ],
+        order_by="period_end desc, employee_name asc",
+    )
+
+    if month:
+        payslips = [
+            p for p in payslips
+            if str(p.get("period_end") or "").startswith(month) or str(p.get("period_start") or "").startswith(month)
+        ]
+
+    sc_ids = sorted({p["subcontractor"] for p in payslips if p.get("subcontractor")})
+    sc_map = {}
+    if sc_ids:
+        for sc in frappe.get_all(
+            "WF Subcontractor",
+            filters={"name": ["in", sc_ids]},
+            fields=[
+                "name",
+                "company_name",
+                "contact_person",
+                "mobile",
+                "email",
+                "gstin",
+                "bank_details",
+                "default_billing_basis",
+                "status",
+            ],
+        ):
+            sc_map[sc["name"]] = sc
+
+    grouped = {}
+    for p in payslips:
+        sc_id = p.get("subcontractor")
+        if not sc_id:
+            continue
+        key = (p["payroll_run"], sc_id)
+        if key not in grouped:
+            comp = sc_map.get(sc_id, {"name": sc_id, "company_name": sc_id})
+            grouped[key] = {
+                "payroll_run": p["payroll_run"],
+                "period_start": str(p["period_start"]),
+                "period_end": str(p["period_end"]),
+                "subcontractor": sc_id,
+                "company_details": comp,
+                "worker_count": 0,
+                "total_days": 0.0,
+                "total_hours": 0.0,
+                "total_overtime_hours": 0.0,
+                "total_base_pay": 0.0,
+                "total_overtime_pay": 0.0,
+                "total_reimbursements": 0.0,
+                "total_bonus": 0.0,
+                "total_deductions": 0.0,
+                "total_payable": 0.0,
+                "statuses": set(),
+                "workers": [],
+            }
+        g = grouped[key]
+        g["worker_count"] += 1
+        g["total_days"] = round(g["total_days"] + flt(p["days_worked"]), 2)
+        g["total_hours"] = round(g["total_hours"] + flt(p["total_hours"]), 2)
+        g["total_overtime_hours"] = round(g["total_overtime_hours"] + flt(p["overtime_hours"]), 2)
+        g["total_base_pay"] = round(g["total_base_pay"] + flt(p["base_pay"]), 2)
+        g["total_overtime_pay"] = round(g["total_overtime_pay"] + flt(p["overtime_pay"]), 2)
+        g["total_reimbursements"] = round(g["total_reimbursements"] + flt(p["local_purchase_reimbursement"]), 2)
+        g["total_bonus"] = round(g["total_bonus"] + flt(p["bonus"]), 2)
+        g["total_deductions"] = round(g["total_deductions"] + flt(p["deductions"]), 2)
+        g["total_payable"] = round(g["total_payable"] + flt(p["net_pay"]), 2)
+        g["statuses"].add(p["status"])
+        g["workers"].append(p)
+
+    payouts = []
+    for g in grouped.values():
+        statuses = g.pop("statuses")
+        if statuses == {"Paid"}:
+            g["status"] = "Paid"
+        elif "Draft" in statuses:
+            g["status"] = "Draft"
+        else:
+            g["status"] = "Approved"
+        payouts.append(g)
+
+    payouts.sort(key=lambda x: (x["period_end"], x["payroll_run"], x["subcontractor"]), reverse=True)
+    return payouts
+
+
+@frappe.whitelist()
+def mark_subcontractor_payout_paid(payroll_run, subcontractor, payment_reference=None):
+    _require_finance_access()
+    if not payroll_run or not frappe.db.exists("WF Payroll Run", payroll_run):
+        frappe.throw(f"Payroll Run '{payroll_run}' not found.", frappe.DoesNotExistError)
+    if not subcontractor or not frappe.db.exists("WF Subcontractor", subcontractor):
+        frappe.throw(f"Subcontractor '{subcontractor}' not found.", frappe.DoesNotExistError)
+
+    payslips = frappe.get_all(
+        "WF Payslip",
+        filters={
+            "payroll_run": payroll_run,
+            "subcontractor": subcontractor,
+            "payout_recipient": "Subcontractor",
+        },
+        fields=["name", "status", "remarks"],
+    )
+    if not payslips:
+        frappe.throw("No subcontractor payslips found for this payroll run and company.")
+
+    if any(p["status"] == "Draft" for p in payslips):
+        frappe.throw("Approve the payroll run before marking subcontractor payouts as Paid.")
+
+    ref = (payment_reference or "").strip()
+    for p in payslips:
+        if p["status"] == "Paid":
+            continue
+        new_remarks = p.get("remarks") or ""
+        if ref:
+            note = f"Subcontractor Payment Ref: {ref}"
+            new_remarks = f"{new_remarks} | {note}".strip(" |") if new_remarks else note
+        frappe.db.set_value(
+            "WF Payslip",
+            p["name"],
+            {"status": "Paid", "remarks": new_remarks},
+            update_modified=True,
+        )
+
+    unpaid_count = frappe.db.count(
+        "WF Payslip",
+        filters={"payroll_run": payroll_run, "status": ["!=", "Paid"]},
+    )
+    if unpaid_count == 0:
+        frappe.db.set_value(
+            "WF Payroll Run",
+            payroll_run,
+            {"status": "Paid", "paid_at": now_datetime()},
+            update_modified=True,
+        )
+
+    frappe.db.commit()
+    return {
+        "payroll_run": payroll_run,
+        "subcontractor": subcontractor,
+        "marked_paid": len(payslips),
+        "payment_reference": ref,
+    }

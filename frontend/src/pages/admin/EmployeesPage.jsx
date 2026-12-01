@@ -24,6 +24,7 @@ const EMPTY_FORM = {
   user: '',
   system_role: 'Field Employee',
   classification: 'Regular',
+  subcontractor: '',
   trade_roles: '',
   pay_basis: 'Daily',
   pay_rate: 0,
@@ -36,6 +37,7 @@ export function EmployeesPage() {
   const [rows, setRows] = useState([]);
   const [sites, setSites] = useState([]);
   const [users, setUsers] = useState([]);
+  const [subcontractors, setSubcontractors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -45,14 +47,16 @@ export function EmployeesPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [empData, siteData, userData] = await Promise.all([
+      const [empData, siteData, userData, scData] = await Promise.all([
         callMethod('workforce_management.api.master_data.list_employees'),
         callMethod('workforce_management.api.master_data.list_sites'),
         callMethod('workforce_management.api.master_data.list_supervisor_users'),
+        callMethod('workforce_management.api.master_data.get_subcontractors', { status: 'Active' }),
       ]);
       setRows(empData || []);
       setSites(siteData || []);
       setUsers(userData || []);
+      setSubcontractors(scData || []);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -166,9 +170,16 @@ export function EmployeesPage() {
       key: 'system_role',
       header: 'Role & Type',
       render: (r) => (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <Badge tone="indigo">{r.system_role}</Badge>
-          <StatusBadge status={r.classification} />
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Badge tone="indigo">{r.system_role}</Badge>
+            <StatusBadge status={r.classification} />
+          </div>
+          {r.classification === 'Contract' && r.subcontractor_name && (
+            <span className="inline-block text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+              Contract · {r.subcontractor_name}
+            </span>
+          )}
         </div>
       ),
     },
@@ -337,7 +348,14 @@ export function EmployeesPage() {
             <FormField label="Classification" required>
               <Select
                 value={form.classification}
-                onChange={(e) => setForm({ ...form, classification: e.target.value })}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setForm({
+                    ...form,
+                    classification: next,
+                    subcontractor: next === 'Contract' ? form.subcontractor : '',
+                  });
+                }}
               >
                 <option value="Regular">Regular</option>
                 <option value="Contract">Contract</option>
@@ -350,6 +368,25 @@ export function EmployeesPage() {
               </Select>
             </FormField>
           </div>
+
+          {form.classification === 'Contract' && (
+            <FormField
+              label="Subcontractor Company"
+              hint="If linked, payroll aggregates into this vendor company's payout instead of an individual payout."
+            >
+              <Select
+                value={form.subcontractor || ''}
+                onChange={(e) => setForm({ ...form, subcontractor: e.target.value })}
+              >
+                <option value="">Direct / Individual Contract</option>
+                {subcontractors.map((sc) => (
+                  <option key={sc.name} value={sc.name}>
+                    {sc.company_name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <FormField label="Trade Roles" hint="Comma-separated (e.g. Technician, Electrician)">

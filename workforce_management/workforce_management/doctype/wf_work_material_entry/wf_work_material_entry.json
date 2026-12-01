@@ -10,6 +10,7 @@
   "material_name",
   "uom",
   "usage_type",
+  "stock_ownership",
   "quantity",
   "unit_cost",
   "total_cost",
@@ -59,6 +60,14 @@
    "in_list_view": 1,
    "label": "Usage Type",
    "options": "Site Stock\nLocal Purchase",
+   "reqd": 1
+  },
+  {
+   "default": "Company Owned",
+   "fieldname": "stock_ownership",
+   "fieldtype": "Select",
+   "label": "Stock Ownership",
+   "options": "Company Owned\nClient Supplied",
    "reqd": 1
   },
   {

@@ -12,6 +12,8 @@ def _target_frappe_role(system_role):
 
 class WFEmployee(Document):
     def before_save(self):
+        if self.classification != "Contract":
+            self.subcontractor = None
         self._ensure_user()
 
     def on_update(self):

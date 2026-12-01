@@ -7,7 +7,12 @@ HIGH_VALUE_THRESHOLD = 5000.0
 
 class WFWorkMaterialEntry(Document):
     def validate(self):
-        if (self.unit_cost is None or float(self.unit_cost or 0) == 0) and self.material:
+        ownership = self.stock_ownership or "Company Owned"
+        self.stock_ownership = ownership
+
+        if self.usage_type == "Site Stock" and ownership == "Client Supplied":
+            self.unit_cost = 0.0
+        elif (self.unit_cost is None or float(self.unit_cost or 0) == 0) and self.material:
             if self.usage_type == "Site Stock":
                 self.unit_cost = float(
                     frappe.db.get_value("WF Material", self.material, "standard_unit_cost") or 0

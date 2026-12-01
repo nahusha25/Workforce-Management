@@ -9,6 +9,8 @@ import {
   SlidersHorizontal,
   TrendingUp,
   Image as ImageIcon,
+  CornerUpLeft,
+  Building2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
@@ -52,12 +54,14 @@ export function InventoryPage() {
 
   const [siteFilter, setSiteFilter] = useState('');
   const [lowStockOnly, setLowStockOnly] = useState(false);
-  const [activeTab, setActiveTab] = useState('stock'); // 'stock' | 'ledger'
+  const [activeTab, setActiveTab] = useState('company'); // 'company' | 'client' | 'ledger'
   const [movementTypeFilter, setMovementTypeFilter] = useState('all');
+  const [ledgerOwnershipFilter, setLedgerOwnershipFilter] = useState('all');
 
   // Drawers
   const [inwardOpen, setInwardOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [returnClientOpen, setReturnClientOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -65,6 +69,8 @@ export function InventoryPage() {
   const [inwardForm, setInwardForm] = useState({
     site: '',
     material: '',
+    stock_ownership: 'Company Owned',
+    client_handover_ref: '',
     quantity: '',
     unit_cost: '',
     reorder_level: '',
@@ -80,9 +86,18 @@ export function InventoryPage() {
     remarks: '',
   });
 
+  const [returnClientForm, setReturnClientForm] = useState({
+    site: '',
+    material: '',
+    quantity: '',
+    client_handover_ref: '',
+    remarks: '',
+  });
+
   const [adjustForm, setAdjustForm] = useState({
     site: '',
     material: '',
+    stock_ownership: 'Company Owned',
     adjustment_mode: 'Set Exact',
     quantity: '',
     reorder_level: '',
@@ -114,11 +129,15 @@ export function InventoryPage() {
 
   const openInward = (preset = {}) => {
     const matObj = materials.find((m) => m.name === preset.material);
+    const ownership =
+      preset.stock_ownership || (activeTab === 'client' ? 'Client Supplied' : 'Company Owned');
     setInwardForm({
       site: preset.site || siteFilter || sites[0]?.name || '',
       material: preset.material || materials[0]?.name || '',
+      stock_ownership: ownership,
+      client_handover_ref: '',
       quantity: '',
-      unit_cost: matObj ? String(matObj.standard_unit_cost || 0) : '',
+      unit_cost: ownership === 'Client Supplied' ? '0' : matObj ? String(matObj.standard_unit_cost || 0) : '',
       reorder_level: preset.reorder_level !== undefined ? String(preset.reorder_level) : '',
       challan_or_bill_photo: '',
       remarks: '',
@@ -139,10 +158,24 @@ export function InventoryPage() {
     setTransferOpen(true);
   };
 
+  const openReturnClient = (preset = {}) => {
+    setReturnClientForm({
+      site: preset.site || siteFilter || sites[0]?.name || '',
+      material: preset.material || materials[0]?.name || '',
+      quantity: '',
+      client_handover_ref: '',
+      remarks: '',
+    });
+    setReturnClientOpen(true);
+  };
+
   const openAdjust = (preset = {}) => {
+    const ownership =
+      preset.stock_ownership || (activeTab === 'client' ? 'Client Supplied' : 'Company Owned');
     setAdjustForm({
       site: preset.site || siteFilter || sites[0]?.name || '',
       material: preset.material || materials[0]?.name || '',
+      stock_ownership: ownership,
       adjustment_mode: 'Set Exact',
       quantity: preset.current_qty !== undefined ? String(preset.current_qty) : '',
       reorder_level: preset.reorder_level !== undefined ? String(preset.reorder_level) : '',
@@ -154,10 +187,24 @@ export function InventoryPage() {
   const sourceAvailableQty = useMemo(() => {
     if (!transferForm.from_site || !transferForm.material) return null;
     const match = stockRows.find(
-      (r) => r.site === transferForm.from_site && r.material === transferForm.material
+      (r) =>
+        r.site === transferForm.from_site &&
+        r.material === transferForm.material &&
+        (r.stock_ownership || 'Company Owned') === 'Company Owned'
     );
     return match ? Number(match.current_qty || 0) : 0;
   }, [stockRows, transferForm.from_site, transferForm.material]);
+
+  const clientReturnAvailableQty = useMemo(() => {
+    if (!returnClientForm.site || !returnClientForm.material) return null;
+    const match = stockRows.find(
+      (r) =>
+        r.site === returnClientForm.site &&
+        r.material === returnClientForm.material &&
+        r.stock_ownership === 'Client Supplied'
+    );
+    return match ? Number(match.current_qty || 0) : 0;
+  }, [stockRows, returnClientForm.site, returnClientForm.material]);
 
   const handleInwardSubmit = async (e) => {
     e.preventDefault();
@@ -209,6 +256,30 @@ export function InventoryPage() {
     }
   };
 
+  const handleReturnClientSubmit = async (e) => {
+    e.preventDefault();
+    if (!returnClientForm.site || !returnClientForm.material || Number(returnClientForm.quantity) <= 0) {
+      toast.error('Site, Material, and a positive Quantity are required.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await callMethod('workforce_management.api.inventory.return_client_stock', {
+        payload: {
+          ...returnClientForm,
+          quantity: Number(returnClientForm.quantity),
+        },
+      });
+      toast.success('Returned client-supplied stock');
+      setReturnClientOpen(false);
+      loadData();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleAdjustSubmit = async (e) => {
     e.preventDefault();
     if (!adjustForm.site || !adjustForm.material || adjustForm.quantity === '' || !adjustForm.remarks.trim()) {
@@ -234,10 +305,22 @@ export function InventoryPage() {
     }
   };
 
+  const visibleStockRows = useMemo(() => {
+    const target = activeTab === 'client' ? 'Client Supplied' : 'Company Owned';
+    return stockRows.filter((r) => (r.stock_ownership || 'Company Owned') === target);
+  }, [stockRows, activeTab]);
+
   const filteredMovements = useMemo(() => {
-    if (movementTypeFilter === 'all') return movements;
-    return movements.filter((m) => m.movement_type === movementTypeFilter);
-  }, [movements, movementTypeFilter]);
+    return movements.filter((m) => {
+      if (movementTypeFilter !== 'all' && m.movement_type !== movementTypeFilter) return false;
+      if (
+        ledgerOwnershipFilter !== 'all' &&
+        (m.stock_ownership || 'Company Owned') !== ledgerOwnershipFilter
+      )
+        return false;
+      return true;
+    });
+  }, [movements, movementTypeFilter, ledgerOwnershipFilter]);
 
   const stockColumns = [
     {
@@ -296,10 +379,23 @@ export function InventoryPage() {
             <PackagePlus className="h-3.5 w-3.5 text-emerald-600" />
             Inward
           </Button>
-          <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => openTransfer(r)} title="Transfer Stock">
-            <ArrowLeftRight className="h-3.5 w-3.5 text-indigo-600" />
-            Transfer
-          </Button>
+          {r.stock_ownership === 'Client Supplied' ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => openReturnClient(r)}
+              title="Return unused material to Client"
+            >
+              <CornerUpLeft className="h-3.5 w-3.5 text-amber-600" />
+              Return to Client
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => openTransfer(r)} title="Transfer Stock">
+              <ArrowLeftRight className="h-3.5 w-3.5 text-indigo-600" />
+              Transfer
+            </Button>
+          )}
           <Button variant="ghost" size="icon" onClick={() => openAdjust(r)} title="Adjust Balance">
             <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
           </Button>
@@ -320,8 +416,17 @@ export function InventoryPage() {
     },
     {
       key: 'movement_type',
-      header: 'Type',
-      render: (r) => <StatusBadge status={r.movement_type} />,
+      header: 'Type & Source',
+      render: (r) => (
+        <div className="space-y-1">
+          <StatusBadge status={r.movement_type} />
+          <div>
+            <Badge tone={r.stock_ownership === 'Client Supplied' ? 'amber' : 'indigo'}>
+              {r.stock_ownership === 'Client Supplied' ? 'Client Supplied' : 'Company Owned'}
+            </Badge>
+          </div>
+        </div>
+      ),
     },
     {
       key: 'material_name',
@@ -369,6 +474,9 @@ export function InventoryPage() {
       render: (r) => (
         <div className="max-w-[220px]">
           <p className="text-xs font-medium text-slate-800 truncate">{r.performed_by_name || r.performed_by}</p>
+          {r.client_handover_ref && (
+            <p className="text-[11px] font-mono-num text-amber-700 truncate">Ref: {r.client_handover_ref}</p>
+          )}
           {r.remarks && <p className="text-[11px] text-slate-500 truncate">{r.remarks}</p>}
         </div>
       ),
@@ -453,18 +561,32 @@ export function InventoryPage() {
 
       {/* Filter & Tab Bar */}
       <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setActiveTab('stock')}
+            onClick={() => setActiveTab('company')}
             className={cn(
               'px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5',
-              activeTab === 'stock'
+              activeTab === 'company'
                 ? 'bg-indigo-600 text-white shadow-xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             )}
           >
-            <Boxes className="h-3.5 w-3.5" /> Live Site Stock
+            <Boxes className="h-3.5 w-3.5" /> Company Stock
+            <span className="font-mono-num text-[10px] opacity-80">({summary.company_skus ?? 0})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('client')}
+            className={cn(
+              'px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5',
+              activeTab === 'client'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            )}
+          >
+            <Building2 className="h-3.5 w-3.5" /> Client-Supplied Stock
+            <span className="font-mono-num text-[10px] opacity-80">({summary.client_skus ?? 0})</span>
           </button>
           <button
             type="button"
@@ -481,6 +603,30 @@ export function InventoryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {activeTab === 'ledger' && (
+            <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+              {[
+                { label: 'All Sources', value: 'all' },
+                { label: 'Company Owned', value: 'Company Owned' },
+                { label: 'Client Supplied', value: 'Client Supplied' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setLedgerOwnershipFilter(opt.value)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer',
+                    ledgerOwnershipFilter === opt.value
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-900'
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           <Select
             value={siteFilter}
             onChange={(e) => setSiteFilter(e.target.value)}
@@ -494,7 +640,7 @@ export function InventoryPage() {
             ))}
           </Select>
 
-          {activeTab === 'stock' && (
+          {activeTab !== 'ledger' && (
             <button
               type="button"
               onClick={() => setLowStockOnly((v) => !v)}
@@ -513,16 +659,22 @@ export function InventoryPage() {
       </Card>
 
       {/* Main Table */}
-      {activeTab === 'stock' ? (
+      {activeTab !== 'ledger' ? (
         <DataTable
           columns={stockColumns}
-          data={stockRows}
+          data={visibleStockRows}
           loading={loading}
           searchPlaceholder="Search material or site..."
           searchKeys={['material_name', 'material', 'site_name']}
-          emptyIcon={Boxes}
-          emptyTitle="No site stock records yet"
-          emptyDescription="Record an inward material receipt to initialize live stock tracking at a site."
+          emptyIcon={activeTab === 'client' ? Building2 : Boxes}
+          emptyTitle={
+            activeTab === 'client' ? 'No client-supplied stock yet' : 'No company site stock records yet'
+          }
+          emptyDescription={
+            activeTab === 'client'
+              ? 'Record an inward handover when a client provides materials at a site (₹0 company cost).'
+              : 'Record an inward material receipt to initialize live stock tracking at a site.'
+          }
           emptyActionLabel="Record Stock Inward"
           onEmptyAction={() => openInward()}
         />
@@ -531,8 +683,8 @@ export function InventoryPage() {
           columns={ledgerColumns}
           data={filteredMovements}
           loading={loading}
-          searchPlaceholder="Search material, site, or remarks..."
-          searchKeys={['material_name', 'from_site_name', 'to_site_name', 'remarks', 'performed_by_name']}
+          searchPlaceholder="Search material, site, handover ref, or remarks..."
+          searchKeys={['material_name', 'from_site_name', 'to_site_name', 'client_handover_ref', 'remarks', 'performed_by_name']}
           activeFilter={movementTypeFilter}
           onFilterChange={setMovementTypeFilter}
           filters={[
@@ -540,11 +692,12 @@ export function InventoryPage() {
             { label: 'Inward', value: 'Inward' },
             { label: 'Transfers', value: 'Inter-Site Transfer' },
             { label: 'Consumption', value: 'Work Consumption' },
+            { label: 'Return to Client', value: 'Return to Client' },
             { label: 'Adjustment', value: 'Adjustment' },
           ]}
           emptyIcon={History}
           emptyTitle="No stock movements recorded"
-          emptyDescription="Stock inward, transfers, and approved work consumptions will appear here."
+          emptyDescription="Stock inward, transfers, returns, and approved work consumptions will appear here."
         />
       )}
 
@@ -562,6 +715,44 @@ export function InventoryPage() {
         }
       >
         <form onSubmit={handleInwardSubmit} className="space-y-4">
+          <FormField label="Inventory Source" required>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: 'Company Owned', value: 'Company Owned' },
+                { label: 'Client Supplied by Site', value: 'Client Supplied' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    const mat = materials.find((m) => m.name === inwardForm.material);
+                    setInwardForm((f) => ({
+                      ...f,
+                      stock_ownership: opt.value,
+                      unit_cost:
+                        opt.value === 'Client Supplied'
+                          ? '0'
+                          : mat
+                            ? String(mat.standard_unit_cost || 0)
+                            : f.unit_cost,
+                      reorder_level: opt.value === 'Client Supplied' ? '0' : f.reorder_level,
+                    }));
+                  }}
+                  className={cn(
+                    'px-3 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer text-center',
+                    inwardForm.stock_ownership === opt.value
+                      ? opt.value === 'Client Supplied'
+                        ? 'bg-amber-50 border-amber-400 text-amber-900'
+                        : 'bg-indigo-50 border-indigo-400 text-indigo-900'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </FormField>
+
           <FormField label="Project Site" required>
             <Select
               value={inwardForm.site}
@@ -582,7 +773,12 @@ export function InventoryPage() {
                 setInwardForm((f) => ({
                   ...f,
                   material: e.target.value,
-                  unit_cost: mat ? String(mat.standard_unit_cost || 0) : f.unit_cost,
+                  unit_cost:
+                    f.stock_ownership === 'Client Supplied'
+                      ? '0'
+                      : mat
+                        ? String(mat.standard_unit_cost || 0)
+                        : f.unit_cost,
                 }));
               }}
             >
@@ -607,12 +803,19 @@ export function InventoryPage() {
                 placeholder="0.00"
               />
             </FormField>
-            <FormField label="Unit Cost (INR)">
+            <FormField
+              label={
+                inwardForm.stock_ownership === 'Client Supplied'
+                  ? 'Unit Cost (Client Material — ₹0 Company Cost)'
+                  : 'Unit Cost (INR)'
+              }
+            >
               <Input
                 mono
                 type="number"
                 step="0.01"
-                value={inwardForm.unit_cost}
+                disabled={inwardForm.stock_ownership === 'Client Supplied'}
+                value={inwardForm.stock_ownership === 'Client Supplied' ? '0' : inwardForm.unit_cost}
                 onChange={(e) => setInwardForm((f) => ({ ...f, unit_cost: e.target.value }))}
                 placeholder="0.00"
               />
@@ -624,10 +827,21 @@ export function InventoryPage() {
                 step="0.001"
                 value={inwardForm.reorder_level}
                 onChange={(e) => setInwardForm((f) => ({ ...f, reorder_level: e.target.value }))}
-                placeholder="Optional"
+                placeholder={inwardForm.stock_ownership === 'Client Supplied' ? '0 (Optional)' : 'Optional'}
               />
             </FormField>
           </div>
+
+          {inwardForm.stock_ownership === 'Client Supplied' && (
+            <FormField label="Client Issue Slip / Gate Pass Ref">
+              <Input
+                mono
+                value={inwardForm.client_handover_ref}
+                onChange={(e) => setInwardForm((f) => ({ ...f, client_handover_ref: e.target.value }))}
+                placeholder="e.g. GP-IZEN-2026-014"
+              />
+            </FormField>
+          )}
 
           <FormField label="Challan / Delivery Bill Photo">
             <input
@@ -740,6 +954,89 @@ export function InventoryPage() {
               value={transferForm.remarks}
               onChange={(e) => setTransferForm((f) => ({ ...f, remarks: e.target.value }))}
               placeholder="Reason for transfer or vehicle/dispatch ref..."
+            />
+          </FormField>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Return to Client Drawer */}
+      <SlideOverDrawer
+        open={returnClientOpen}
+        onClose={() => setReturnClientOpen(false)}
+        title="Return Unused Stock to Client"
+        subtitle="Deduct unused client-supplied material from site stock and log a Return to Client entry."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setReturnClientOpen(false)}>Cancel</Button>
+            <Button onClick={handleReturnClientSubmit} loading={saving}>Confirm Return</Button>
+          </>
+        }
+      >
+        <form onSubmit={handleReturnClientSubmit} className="space-y-4">
+          <FormField label="Project Site" required>
+            <Select
+              value={returnClientForm.site}
+              onChange={(e) => setReturnClientForm((f) => ({ ...f, site: e.target.value }))}
+            >
+              <option value="">Select site...</option>
+              {sites.map((s) => (
+                <option key={s.name} value={s.name}>{s.site_name}</option>
+              ))}
+            </Select>
+          </FormField>
+
+          <FormField label="Material" required>
+            <Select
+              value={returnClientForm.material}
+              onChange={(e) => setReturnClientForm((f) => ({ ...f, material: e.target.value }))}
+            >
+              <option value="">Select material...</option>
+              {materials.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {m.material_name} ({m.uom})
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
+          {clientReturnAvailableQty !== null && (
+            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between">
+              <span className="text-xs font-medium text-amber-900">Available Client-Supplied Stock</span>
+              <Badge tone={clientReturnAvailableQty > 0 ? 'amber' : 'rose'}>
+                <span className="font-mono-num">{clientReturnAvailableQty.toFixed(2)}</span>
+              </Badge>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FormField label="Return Quantity" required>
+              <Input
+                mono
+                type="number"
+                step="0.001"
+                min="0.001"
+                value={returnClientForm.quantity}
+                onChange={(e) => setReturnClientForm((f) => ({ ...f, quantity: e.target.value }))}
+                placeholder="0.00"
+              />
+            </FormField>
+            <FormField label="Client Handover / Gate Pass Ref">
+              <Input
+                mono
+                value={returnClientForm.client_handover_ref}
+                onChange={(e) =>
+                  setReturnClientForm((f) => ({ ...f, client_handover_ref: e.target.value }))
+                }
+                placeholder="e.g. RET-2026-009"
+              />
+            </FormField>
+          </div>
+
+          <FormField label="Handover Remarks">
+            <Textarea
+              value={returnClientForm.remarks}
+              onChange={(e) => setReturnClientForm((f) => ({ ...f, remarks: e.target.value }))}
+              placeholder="Returned to client site storekeeper..."
             />
           </FormField>
         </form>

@@ -43,7 +43,7 @@ def _save_image_file(image_data, doctype, docname, prefix):
 
 
 @frappe.whitelist()
-def get_site_material_stock(site, material):
+def get_site_material_stock(site, material, stock_ownership="Company Owned"):
     _require_authenticated()
     if not site or not material:
         return {
@@ -53,10 +53,11 @@ def get_site_material_stock(site, material):
             "tracking_enabled": False,
         }
 
+    ownership = stock_ownership if stock_ownership in ("Company Owned", "Client Supplied") else "Company Owned"
     if frappe.db.exists("DocType", "WF Site Stock"):
         row = frappe.db.get_value(
             "WF Site Stock",
-            {"site": site, "material": material},
+            {"site": site, "material": material, "stock_ownership": ownership},
             ["current_qty", "reorder_level", "is_low_stock"],
             as_dict=True,
         )
@@ -64,6 +65,7 @@ def get_site_material_stock(site, material):
             "available_qty": float(row.get("current_qty") or 0) if row else 0.0,
             "reorder_level": float(row.get("reorder_level") or 0) if row else 0.0,
             "is_low_stock": bool(row.get("is_low_stock")) if row else False,
+            "stock_ownership": ownership,
             "tracking_enabled": True,
         }
 
@@ -124,6 +126,7 @@ def _serialize_daily_log(log_name):
             "material_name",
             "uom",
             "usage_type",
+            "stock_ownership",
             "quantity",
             "unit_cost",
             "total_cost",
@@ -224,18 +227,25 @@ def get_work_log_form_context(work_date=None, site=None):
     )
 
     stock_tracking_enabled = bool(frappe.db.exists("DocType", "WF Site Stock"))
-    stock_map = {}
+    company_stock_map = {}
+    client_stock_map = {}
     if stock_tracking_enabled and effective_site:
         for row in frappe.get_all(
             "WF Site Stock",
             filters={"site": effective_site},
-            fields=["material", "current_qty", "reorder_level", "is_low_stock"],
+            fields=["material", "stock_ownership", "current_qty", "reorder_level", "is_low_stock"],
         ):
-            stock_map[row["material"]] = float(row.get("current_qty") or 0)
+            qty = float(row.get("current_qty") or 0)
+            if (row.get("stock_ownership") or "Company Owned") == "Client Supplied":
+                client_stock_map[row["material"]] = qty
+            else:
+                company_stock_map[row["material"]] = qty
 
     for mat in materials:
         mat["tracking_enabled"] = stock_tracking_enabled
-        mat["available_qty"] = stock_map.get(mat["name"], 0.0) if stock_tracking_enabled else None
+        mat["company_available_qty"] = company_stock_map.get(mat["name"], 0.0) if stock_tracking_enabled else None
+        mat["client_available_qty"] = client_stock_map.get(mat["name"], 0.0) if stock_tracking_enabled else None
+        mat["available_qty"] = mat["company_available_qty"]
 
     log_filters = {"employee": emp_doc.name, "work_date": target_date}
     if site:
@@ -449,8 +459,16 @@ def save_daily_work_log(payload=None):
 
         mat_doc.material = mat_data["material"]
         mat_doc.usage_type = mat_data.get("usage_type") or "Site Stock"
+        ownership = (
+            mat_data.get("stock_ownership")
+            if mat_data.get("stock_ownership") in ("Company Owned", "Client Supplied")
+            else "Company Owned"
+        )
+        mat_doc.stock_ownership = ownership
         mat_doc.quantity = float(mat_data.get("quantity") or 0)
-        if mat_data.get("unit_cost") is not None and mat_data.get("unit_cost") != "":
+        if mat_doc.usage_type == "Site Stock" and ownership == "Client Supplied":
+            mat_doc.unit_cost = 0.0
+        elif mat_data.get("unit_cost") is not None and mat_data.get("unit_cost") != "":
             mat_doc.unit_cost = float(mat_data.get("unit_cost") or 0)
 
         if submit_flag and mat_doc.review_status == "Correction Required":

@@ -13,6 +13,7 @@
   "column_break_1",
   "system_role",
   "classification",
+  "subcontractor",
   "trade_roles",
   "pay_basis",
   "pay_rate",
@@ -77,6 +78,13 @@
    "label": "Classification",
    "options": "Regular\nContract",
    "reqd": 1
+  },
+  {
+   "depends_on": "eval:doc.classification=='Contract'",
+   "fieldname": "subcontractor",
+   "fieldtype": "Link",
+   "label": "Subcontractor Company",
+   "options": "WF Subcontractor"
   },
   {
    "description": "Comma-separated trade roles (e.g. Technician, Rigger, Electrician)",

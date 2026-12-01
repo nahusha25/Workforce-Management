@@ -8,6 +8,8 @@
   "payroll_run",
   "employee",
   "employee_name",
+  "subcontractor",
+  "payout_recipient",
   "period_start",
   "period_end",
   "pay_basis",
@@ -51,6 +53,22 @@
    "in_list_view": 1,
    "label": "Employee Name",
    "read_only": 1
+  },
+  {
+   "fieldname": "subcontractor",
+   "fieldtype": "Link",
+   "label": "Subcontractor",
+   "options": "WF Subcontractor",
+   "read_only": 1
+  },
+  {
+   "default": "Employee",
+   "fieldname": "payout_recipient",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Payout Recipient",
+   "options": "Employee\nSubcontractor",
+   "reqd": 1
   },
   {
    "fieldname": "period_start",
