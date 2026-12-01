@@ -1,0 +1,28 @@
+name: Deploy to Frappe Cloud
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Frappe Cloud Bench Deploy
+        run: |
+          response=$(curl -sS -w "\n%{http_code}" -X POST \
+            -H "Authorization: token ${{ secrets.FC_API_KEY }}:${{ secrets.FC_API_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"bench-46580","apps":["workforce_management"]}' \
+            "https://cloud.frappe.io/api/method/press.api.bench.deploy")
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+          echo "HTTP $http_code: $body"
+          if [ "$http_code" -ge 400 ]; then
+            if echo "$body" | grep -q "already in progress"; then
+              echo "Deploy already in progress on bench-46580."
+              exit 0
+            fi
+            exit 1
+          fi
