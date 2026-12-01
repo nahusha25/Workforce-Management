@@ -59,7 +59,7 @@ add_to_apps_screen = [
 website_route_rules = [
 	{"from_route": "/workforce", "to_route": "workforce"},
 	{"from_route": "/workforce/<path:app_path>", "to_route": "workforce"},
-	{"from_route": "/login", "to_route": "workforce"},
+	{"from_route": "/workforce-login", "to_route": "workforce"},
 	{"from_route": "/profile", "to_route": "workforce"},
 	{"from_route": "/field", "to_route": "workforce"},
 	{"from_route": "/field/<path:app_path>", "to_route": "workforce"},

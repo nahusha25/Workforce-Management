@@ -35,7 +35,11 @@ export function LoginPage() {
 
   useEffect(() => {
     if (user && user.user !== 'Guest') {
-      navigate(getDefaultRoute(user.primary_role), { replace: true });
+      if (user.primary_role === 'Administrator') {
+        window.location.assign('/desk');
+      } else {
+        navigate(getDefaultRoute(user.primary_role), { replace: true });
+      }
     }
   }, [user, navigate]);
 
@@ -54,8 +58,12 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const ctx = await loginWithEmail(usr, pwd);
-      toast.success('Signed in to Workforce Command Center');
-      navigate(getDefaultRoute(ctx?.primary_role), { replace: true });
+      toast.success('Signed in');
+      if (ctx?.primary_role === 'Administrator') {
+        window.location.assign('/desk');
+      } else {
+        navigate(getDefaultRoute(ctx?.primary_role), { replace: true });
+      }
     } catch (err) {
       toast.error(err.message || 'Login failed');
     } finally {
@@ -101,7 +109,11 @@ export function LoginPage() {
     try {
       const ctx = await verifyMobileOtp(mobile.trim(), code);
       toast.success('OTP verified — welcome back!');
-      navigate(getDefaultRoute(ctx?.primary_role), { replace: true });
+      if (ctx?.primary_role === 'Administrator') {
+        window.location.assign('/desk');
+      } else {
+        navigate(getDefaultRoute(ctx?.primary_role), { replace: true });
+      }
     } catch (err) {
       toast.error(err.message || 'Invalid or expired OTP');
     } finally {
