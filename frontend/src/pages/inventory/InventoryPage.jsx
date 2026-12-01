@@ -50,6 +50,7 @@ export function InventoryPage() {
   const [stockRows, setStockRows] = useState([]);
   const [movements, setMovements] = useState([]);
   const [sites, setSites] = useState([]);
+  const [clients, setClients] = useState([]);
   const [materials, setMaterials] = useState([]);
 
   const [siteFilter, setSiteFilter] = useState('');
@@ -70,6 +71,7 @@ export function InventoryPage() {
     site: '',
     material: '',
     stock_ownership: 'Company Owned',
+    client: '',
     client_handover_ref: '',
     quantity: '',
     unit_cost: '',
@@ -115,6 +117,7 @@ export function InventoryPage() {
       setStockRows(data?.stock || []);
       setMovements(data?.movements || []);
       setSites(data?.sites || []);
+      setClients(data?.clients || []);
       setMaterials(data?.materials || []);
     } catch (err) {
       toast.error(err.message);
@@ -131,10 +134,13 @@ export function InventoryPage() {
     const matObj = materials.find((m) => m.name === preset.material);
     const ownership =
       preset.stock_ownership || (activeTab === 'client' ? 'Client Supplied' : 'Company Owned');
+    const defaultSiteId = preset.site || siteFilter || sites[0]?.name || '';
+    const siteObj = sites.find((s) => s.name === defaultSiteId);
     setInwardForm({
-      site: preset.site || siteFilter || sites[0]?.name || '',
+      site: defaultSiteId,
       material: preset.material || materials[0]?.name || '',
       stock_ownership: ownership,
+      client: preset.client || siteObj?.client || '',
       client_handover_ref: '',
       quantity: '',
       unit_cost: ownership === 'Client Supplied' ? '0' : matObj ? String(matObj.standard_unit_cost || 0) : '',
@@ -328,6 +334,19 @@ export function InventoryPage() {
       header: 'Project Site',
       render: (r) => <span className="font-semibold text-slate-900">{r.site_name || r.site}</span>,
     },
+    ...(activeTab === 'client'
+      ? [
+          {
+            key: 'client_name',
+            header: 'Supplied By Client',
+            render: (r) => (
+              <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                {r.client_name || r.client || '—'}
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'material_name',
       header: 'Material',
@@ -474,6 +493,11 @@ export function InventoryPage() {
       render: (r) => (
         <div className="max-w-[220px]">
           <p className="text-xs font-medium text-slate-800 truncate">{r.performed_by_name || r.performed_by}</p>
+          {r.stock_ownership === 'Client Supplied' && (r.client_name || r.client) && (
+            <p className="text-[11px] font-medium text-amber-800 truncate">
+              Client: {r.client_name || r.client}
+            </p>
+          )}
           {r.client_handover_ref && (
             <p className="text-[11px] font-mono-num text-amber-700 truncate">Ref: {r.client_handover_ref}</p>
           )}
@@ -726,9 +750,14 @@ export function InventoryPage() {
                   type="button"
                   onClick={() => {
                     const mat = materials.find((m) => m.name === inwardForm.material);
+                    const siteObj = sites.find((s) => s.name === inwardForm.site);
                     setInwardForm((f) => ({
                       ...f,
                       stock_ownership: opt.value,
+                      client:
+                        opt.value === 'Client Supplied'
+                          ? f.client || siteObj?.client || ''
+                          : f.client,
                       unit_cost:
                         opt.value === 'Client Supplied'
                           ? '0'
@@ -756,7 +785,15 @@ export function InventoryPage() {
           <FormField label="Project Site" required>
             <Select
               value={inwardForm.site}
-              onChange={(e) => setInwardForm((f) => ({ ...f, site: e.target.value }))}
+              onChange={(e) => {
+                const nextSite = e.target.value;
+                const siteObj = sites.find((s) => s.name === nextSite);
+                setInwardForm((f) => ({
+                  ...f,
+                  site: nextSite,
+                  client: siteObj?.client || f.client,
+                }));
+              }}
             >
               <option value="">Select site...</option>
               {sites.map((s) => (
@@ -833,14 +870,29 @@ export function InventoryPage() {
           </div>
 
           {inwardForm.stock_ownership === 'Client Supplied' && (
-            <FormField label="Client Issue Slip / Gate Pass Ref">
-              <Input
-                mono
-                value={inwardForm.client_handover_ref}
-                onChange={(e) => setInwardForm((f) => ({ ...f, client_handover_ref: e.target.value }))}
-                placeholder="e.g. GP-IZEN-2026-014"
-              />
-            </FormField>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label="Supplied By Client" required>
+                <Select
+                  value={inwardForm.client}
+                  onChange={(e) => setInwardForm((f) => ({ ...f, client: e.target.value }))}
+                >
+                  <option value="">Select client...</option>
+                  {clients.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.client_name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="Client Issue Slip / Gate Pass Ref">
+                <Input
+                  mono
+                  value={inwardForm.client_handover_ref}
+                  onChange={(e) => setInwardForm((f) => ({ ...f, client_handover_ref: e.target.value }))}
+                  placeholder="e.g. GP-IZEN-2026-014"
+                />
+              </FormField>
+            </div>
           )}
 
           <FormField label="Challan / Delivery Bill Photo">

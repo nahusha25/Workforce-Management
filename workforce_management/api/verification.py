@@ -306,6 +306,8 @@ def review_work_item(item_type, item_name, action, remarks=""):
                 mov = frappe.new_doc("WF Material Movement")
                 mov.movement_type = "Work Consumption"
                 mov.stock_ownership = ownership
+                if ownership == "Client Supplied" and stock_name:
+                    mov.client = frappe.db.get_value("WF Site Stock", stock_name, "client")
                 mov.material = item_doc.material
                 mov.from_site = log_doc.site
                 mov.quantity = qty

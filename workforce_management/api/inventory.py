@@ -14,7 +14,18 @@ def _normalize_ownership(stock_ownership):
     return "Company Owned"
 
 
-def _get_or_create_site_stock(site, material, stock_ownership="Company Owned", reorder_level=None):
+def _resolve_site_client(site, explicit_client=None):
+    if explicit_client and frappe.db.exists("WF Client", explicit_client):
+        return explicit_client
+    if not site:
+        return None
+    project = frappe.db.get_value("WF Project Site", site, "project")
+    if project:
+        return frappe.db.get_value("WF Project", project, "client")
+    return None
+
+
+def _get_or_create_site_stock(site, material, stock_ownership="Company Owned", reorder_level=None, client=None):
     ownership = _normalize_ownership(stock_ownership)
     name = frappe.db.get_value(
         "WF Site Stock",
@@ -25,12 +36,16 @@ def _get_or_create_site_stock(site, material, stock_ownership="Company Owned", r
         doc = frappe.get_doc("WF Site Stock", name)
         if reorder_level is not None and reorder_level != "":
             doc.reorder_level = float(reorder_level)
+        if ownership == "Client Supplied" and client and not doc.client:
+            doc.client = client
         return doc
 
     doc = frappe.new_doc("WF Site Stock")
     doc.site = site
     doc.material = material
     doc.stock_ownership = ownership
+    if ownership == "Client Supplied" and client:
+        doc.client = client
     doc.current_qty = 0.0
     doc.reorder_level = float(reorder_level) if reorder_level not in (None, "") else 0.0
     doc.last_updated = now_datetime()
@@ -52,6 +67,7 @@ def _create_movement(
     remarks="",
     stock_ownership="Company Owned",
     client_handover_ref=None,
+    client=None,
 ):
     ownership = _normalize_ownership(stock_ownership)
     if ownership == "Client Supplied":
@@ -62,6 +78,8 @@ def _create_movement(
     mov = frappe.new_doc("WF Material Movement")
     mov.movement_type = movement_type
     mov.stock_ownership = ownership
+    if ownership == "Client Supplied" and client:
+        mov.client = client
     mov.material = material
     mov.from_site = from_site
     mov.to_site = to_site
@@ -114,6 +132,8 @@ def get_inventory_dashboard(site=None, search=None, low_stock_only=False, stock_
             "material_name",
             "uom",
             "stock_ownership",
+            "client",
+            "client_name",
             "current_qty",
             "reorder_level",
             "is_low_stock",
@@ -164,9 +184,25 @@ def get_inventory_dashboard(site=None, search=None, low_stock_only=False, stock_
     sites = frappe.get_all(
         "WF Project Site",
         filters={"status": "Active"},
-        fields=["name", "site_name"],
+        fields=["name", "site_name", "project"],
         order_by="site_name asc",
     )
+    proj_clients = {
+        p["name"]: p["client"]
+        for p in frappe.get_all("WF Project", fields=["name", "client"])
+    }
+    clients = frappe.get_all(
+        "WF Client",
+        filters={"status": "Active"},
+        fields=["name", "client_name"],
+        order_by="client_name asc",
+    )
+    client_names = {c["name"]: c["client_name"] for c in clients}
+    for s in sites:
+        c_id = proj_clients.get(s.get("project")) or ""
+        s["client"] = c_id
+        s["client_name"] = client_names.get(c_id, c_id) if c_id else ""
+
     materials = frappe.get_all(
         "WF Material",
         filters={"status": "Active"},
@@ -179,6 +215,7 @@ def get_inventory_dashboard(site=None, search=None, low_stock_only=False, stock_
         "stock": stock_rows,
         "movements": movements,
         "sites": sites,
+        "clients": clients,
         "materials": materials,
     }
 
@@ -209,6 +246,8 @@ def get_stock_movements(site=None, material=None, movement_type=None, stock_owne
             "name",
             "movement_type",
             "stock_ownership",
+            "client",
+            "client_name",
             "material",
             "material_name",
             "uom",
@@ -248,6 +287,7 @@ def record_stock_inward(
     remarks="",
     stock_ownership=None,
     client_handover_ref=None,
+    client=None,
 ):
     _require_supervisor_or_above()
     data = _parse_payload(payload) if payload is not None else {}
@@ -261,6 +301,7 @@ def record_stock_inward(
     remarks = (remarks or data.get("remarks") or "").strip()
     ownership = _normalize_ownership(stock_ownership or data.get("stock_ownership"))
     client_handover_ref = client_handover_ref or data.get("client_handover_ref")
+    client = client or data.get("client")
 
     if not site or not frappe.db.exists("WF Project Site", site):
         frappe.throw("Please select a valid project site.")
@@ -269,12 +310,16 @@ def record_stock_inward(
     if quantity <= 0:
         frappe.throw("Inward quantity must be greater than zero.")
 
+    resolved_client = _resolve_site_client(site, client) if ownership == "Client Supplied" else None
+
     if ownership == "Client Supplied" and reorder_level in (None, ""):
         reorder_level = 0.0
 
     stock_doc = _get_or_create_site_stock(
-        site, material, stock_ownership=ownership, reorder_level=reorder_level
+        site, material, stock_ownership=ownership, reorder_level=reorder_level, client=resolved_client
     )
+    if ownership == "Client Supplied" and resolved_client:
+        stock_doc.client = resolved_client
     before_qty = float(stock_doc.current_qty or 0)
     after_qty = round(before_qty + quantity, 3)
     stock_doc.current_qty = after_qty
@@ -306,6 +351,7 @@ def record_stock_inward(
         remarks=remarks or ("Client-supplied stock handover" if ownership == "Client Supplied" else "Stock inward receipt"),
         stock_ownership=ownership,
         client_handover_ref=client_handover_ref,
+        client=resolved_client,
     )
     frappe.db.commit()
     return {"stock": stock_doc.as_dict(), "movement": mov.as_dict()}
@@ -450,6 +496,7 @@ def return_client_stock(
         remarks=remarks or f"Returned unused client-supplied stock from {stock_doc.site_name or site}",
         stock_ownership="Client Supplied",
         client_handover_ref=client_handover_ref,
+        client=getattr(stock_doc, "client", None) or _resolve_site_client(site),
     )
     frappe.db.commit()
     return {"stock": stock_doc.as_dict(), "movement": mov.as_dict()}

@@ -199,6 +199,7 @@ def run():
         )
         assert float(inw_comp["stock"]["current_qty"]) == 100.0
         assert float(inw_client["stock"]["current_qty"]) == 50.0
+        assert inw_client["stock"]["client"] == "Test Izensphere Client"
         assert float(inw_client["stock"]["valuation_amount"]) == 0.0
         assert float(inw_client["movement"]["unit_cost"]) == 0.0
         assert float(inw_client["movement"]["total_cost"]) == 0.0
