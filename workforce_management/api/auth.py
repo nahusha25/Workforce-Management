@@ -1,6 +1,7 @@
 import re
 import secrets
 import frappe
+from workforce_management.auth import wf_login, wf_logout, wf_verify_otp
 from workforce_management.api.master_data import get_current_user_context, _require_authenticated
 
 
@@ -42,17 +43,7 @@ def _find_employee_by_mobile(mobile_number):
 
 @frappe.whitelist(allow_guest=True)
 def login_with_email(email, password):
-    if not email or not password:
-        frappe.throw("Email/username and password are required.", frappe.AuthenticationError)
-
-    login_manager = frappe.auth.LoginManager()
-    login_manager.authenticate(user=email.strip(), pwd=password)
-    login_manager.post_login()
-    frappe.db.commit()
-
-    ctx = get_current_user_context()
-    ctx["csrf_token"] = frappe.sessions.get_csrf_token()
-    return ctx
+    return wf_login(usr=email, pwd=password)
 
 
 @frappe.whitelist(allow_guest=True)
@@ -89,51 +80,12 @@ def request_mobile_otp(mobile_number):
 
 @frappe.whitelist(allow_guest=True)
 def verify_mobile_otp(mobile_number, otp):
-    mobile = _normalize_mobile(mobile_number)
-    otp_str = str(otp or "").strip()
-    if not mobile or len(otp_str) != 6:
-        frappe.throw("Please enter your mobile number and 6-digit OTP.", frappe.AuthenticationError)
-
-    emp = _find_employee_by_mobile(mobile)
-    if not emp or emp.status != "Active":
-        frappe.throw("Invalid or inactive employee account.", frappe.AuthenticationError)
-
-    cache = frappe.cache()
-    otp_key = f"wf_otp:{emp.name}"
-    cached = cache.get_value(otp_key, expires=True)
-    if not cached:
-        frappe.throw("Invalid or expired OTP.", frappe.AuthenticationError)
-
-    if str(cached.get("otp")) != otp_str:
-        failed = int(cached.get("attempts") or 0) + 1
-        if failed >= 5:
-            cache.delete_value(otp_key)
-            frappe.throw("Too many failed OTP attempts. Please request a new OTP.", frappe.AuthenticationError)
-        cached["attempts"] = failed
-        cache.set_value(otp_key, cached, expires_in_sec=300)
-        frappe.throw(f"Invalid OTP. {5 - failed} attempt(s) remaining.", frappe.AuthenticationError)
-
-    cache.delete_value(otp_key)
-
-    user_email = emp.user
-    if not user_email or not frappe.db.exists("User", user_email):
-        emp_doc = frappe.get_doc("WF Employee", emp.name)
-        emp_doc.save(ignore_permissions=True)
-        user_email = emp_doc.user
-
-    frappe.local.login_manager.login_as(user_email)
-    frappe.db.commit()
-
-    ctx = get_current_user_context()
-    ctx["csrf_token"] = frappe.sessions.get_csrf_token()
-    return ctx
+    return wf_verify_otp(mobile_number=mobile_number, otp=otp)
 
 
 @frappe.whitelist(allow_guest=True)
 def logout():
-    frappe.local.login_manager.logout()
-    frappe.db.commit()
-    return {"logged_out": True}
+    return wf_logout()
 
 
 @frappe.whitelist()

@@ -272,9 +272,9 @@ after_migrate = "workforce_management.setup.after_migrate"
 # Authentication and authorization
 # --------------------------------
 
-# auth_hooks = [
-# 	"workforce_management.auth.validate"
-# ]
+auth_hooks = [
+	"workforce_management.auth.validate_workforce_token"
+]
 
 # Automatically update python controller files with type annotations for this app.
 # export_python_type_annotations = True

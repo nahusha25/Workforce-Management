@@ -1,19 +1,37 @@
+const TOKEN_STORAGE_KEY = 'wf_auth_token';
+
+export function getAuthToken() {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setAuthToken(token) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAuthToken() {
+  setAuthToken('');
+}
+
 export function setCsrfToken(token) {
   if (typeof window !== 'undefined' && token) {
     window.csrf_token = token;
     window.frappe = window.frappe || {};
     window.frappe.csrf_token = token;
   }
-}
-
-function getCsrfToken() {
-  if (typeof window !== 'undefined') {
-    if (window.csrf_token && window.csrf_token !== '{{ csrf_token }}') return window.csrf_token;
-    if (window.frappe?.csrf_token && window.frappe.csrf_token !== '{{ csrf_token }}') {
-      return window.frappe.csrf_token;
-    }
-  }
-  return '';
 }
 
 function extractFrappeError(data) {
@@ -33,14 +51,14 @@ function extractFrappeError(data) {
 }
 
 export async function callMethod(method, params = {}) {
-  const csrf = getCsrfToken();
+  const token = getAuthToken();
   const res = await fetch(`/api/method/${method}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(csrf ? { 'X-Frappe-CSRF-Token': csrf } : {}),
+      ...(token ? { 'X-Workforce-Token': token } : {}),
     },
-    credentials: 'include',
+    credentials: 'omit',
     body: JSON.stringify(params),
   });
 

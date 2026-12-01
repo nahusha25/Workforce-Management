@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { callMethod, setCsrfToken } from '@/lib/api';
+import { callMethod, getAuthToken, setAuthToken, clearAuthToken } from '@/lib/api';
 
 const AuthContext = createContext(null);
 
@@ -21,22 +21,23 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const fetchUser = useCallback(async () => {
+    const token = getAuthToken();
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const res = await fetch('/api/method/workforce_management.api.master_data.get_current_user_context', {
-        credentials: 'include',
-      });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.message && json.message.user !== 'Guest') {
-          setUser(json.message);
-        } else {
-          setUser(null);
-        }
+      const data = await callMethod('workforce_management.auth.wf_me');
+      if (data?.authenticated && data.user && data.user !== 'Guest') {
+        setUser(data);
       } else {
+        clearAuthToken();
         setUser(null);
       }
     } catch {
+      clearAuthToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -48,12 +49,12 @@ export function AuthProvider({ children }) {
   }, [fetchUser]);
 
   const loginWithEmail = async (email, password) => {
-    const data = await callMethod('workforce_management.api.auth.login_with_email', {
-      email,
-      password,
+    const data = await callMethod('workforce_management.auth.wf_login', {
+      usr: email,
+      pwd: password,
     });
-    if (data?.csrf_token) {
-      setCsrfToken(data.csrf_token);
+    if (data?.token) {
+      setAuthToken(data.token);
     }
     setUser(data);
     return data;
@@ -66,12 +67,12 @@ export function AuthProvider({ children }) {
   };
 
   const verifyMobileOtp = async (mobile_number, otp) => {
-    const data = await callMethod('workforce_management.api.auth.verify_mobile_otp', {
+    const data = await callMethod('workforce_management.auth.wf_verify_otp', {
       mobile_number,
       otp,
     });
-    if (data?.csrf_token) {
-      setCsrfToken(data.csrf_token);
+    if (data?.token) {
+      setAuthToken(data.token);
     }
     setUser(data);
     return data;
@@ -79,10 +80,13 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     try {
-      await callMethod('workforce_management.api.auth.logout');
+      if (getAuthToken()) {
+        await callMethod('workforce_management.auth.wf_logout');
+      }
     } catch {
       // ignore logout error
     }
+    clearAuthToken();
     setUser(null);
   };
 
