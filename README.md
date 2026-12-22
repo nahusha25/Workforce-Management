@@ -1,106 +1,94 @@
 # Workforce Management
 
-A custom, role-based **Field Operations & Workforce Management** platform built on **Frappe Framework v16** and **React (Vite + Tailwind CSS)** for construction, telecom, and infrastructure field teams.
+A web app for running field teams, from checking in at a site to getting paid. Approved work becomes a GST invoice for the client.
 
----
+Built with Frappe Framework v16 and React for construction, telecom and infrastructure teams.
 
-## Tech Stack
+![Dashboard with attendance, billable work, spending and margin](https://nahushar.online/assets/projects/work-dashboard.webp)
 
-- **Backend:** Frappe Framework v16 (Python), MariaDB, Redis Cache
-- **Frontend:** React 19, Vite 6, Tailwind CSS v4, Framer Motion, Recharts, Lucide Icons, Sonner
-- **Maps & Geofencing:** Leaflet (`react-leaflet`) + OpenStreetMap + Haversine distance verification
-- **Authentication:** Email/Password + Mobile 6-digit OTP (Dev OTP Toast)
+## How it works
 
----
+1. **Check in.** The worker's GPS location is compared with the site radius. Check-ins outside it are flagged.
+2. **Log the work.** Workers add measurements, materials and photos.
+3. **Get approval.** A supervisor approves, rejects or returns each line. Approved materials are deducted from site stock.
+4. **Pay and bill.** Approved work feeds payroll and client invoices.
 
-## Complete Feature Matrix (Phases 1–5 + Production Upgrades)
+## Features
 
-| Module | Capabilities |
+| Area | What it does |
 |---|---|
-| **Auth & RBAC** | Email/password & Mobile 6-digit OTP login, `Field Employee`, `Supervisor`, `Director`, and `Administrator` roles, User Profile & site assignments |
-| **Master Data** | Clients (GSTIN & billing address), Projects, Geofenced Project Sites (interactive map picker), Activities & Rates, Work Orders, Materials Catalogue, Employee Onboarding (with password & site access) |
-| **Attendance & Geofencing** | GPS Check-In / Check-Out with optional selfie, Haversine distance check against site radius, auto-flagging out-of-radius check-ins, pre-checkout work-log warning, Supervisor team attendance review & override |
-| **Daily Work Logging** | Multi-line daily work logs, point-to-point measurements auto-summing `total_quantity`, Start/Progress/End photos, Site Stock & Local Purchase material entries (with bill photo & high-value flag) |
-| **Supervisor Verification** | Consolidated daily verification queue, Employee Day Review screen, line-level Approve / Reject / Correction Required actions, day finalization with verification audit trail |
-| **Site Inventory & Assets** | Real-time site stock balances, stock inward & inter-site transfers, automatic stock deduction on approved work logs, immutable movement ledger, physical asset registry, issue/return/issue-reporting lifecycle |
-| **Payroll & Reimbursements** | Automated payroll preview & run generation (`Daily` / `Hourly` / `Monthly`), `1.5x` overtime > 8h/day, approved Local Purchase reimbursements, Draft bonus/deduction adjustments, overlapping-period guard, CSV export, mobile **My Payslips** |
-| **Client Billing & Invoicing** | Consolidate unbilled verified measurements into GST (18%) client invoices, double-billing prevention, Draft → Issued → Partially Paid → Paid / Cancelled lifecycle, payment recording, printable Tax Invoice view |
-| **Executive Analytics** | Operations Command Center (`/admin`) with date/site filters, KPIs (attendance rate, billable output, spend, gross margin, AR), 14-day Recharts trend, Work Order progress bars, site financial breakdown, and actionable alerts |
-| **Mobile OTP Login** | Built-in 6-digit Dev OTP Toast login flow with 5-minute expiry and 5-attempt invalidation lockout |
+| Attendance | GPS check-in and check-out, optional selfie, supervisor review |
+| Work logs | Measurements with automatic totals, photos, stock and local purchases |
+| Approval | Daily queue with line-by-line decisions |
+| Stock and tools | Site balances, transfers, and tool issue, return and damage reports |
+| Payroll | Daily, hourly and monthly pay, 1.5x overtime, reimbursements, CSV export, payslips |
+| Billing | 18% GST invoices, payments and a printable tax invoice |
+| Dashboard | Attendance, output, spending, margin and a 14-day trend |
 
----
+## A problem worth explaining: billing work only once
 
-## Architecture Summary
+Each approved work line stores the invoice it was billed on. Only lines without an invoice can be billed, so the same work can't appear on two invoices. Cancelling an invoice clears the link and makes the lines billable again. An invoice with recorded payments can't be cancelled.
 
-### Custom DocTypes (`workforce_management/doctype/`)
-- **Master Data:** `WF Client`, `WF Project`, `WF Project Site`, `WF Activity`, `WF Work Order`, `WF Material`, `WF Employee`, `WF Employee Site`
-- **Field & Verification:** `WF Attendance`, `WF Daily Work Log`, `WF Work Activity Line`, `WF Work Measurement`, `WF Work Material Entry`, `WF Verification Audit`
-- **Inventory & Assets:** `WF Site Stock`, `WF Material Movement`, `WF Asset`, `WF Asset Movement`
-- **Finance:** `WF Payroll Run`, `WF Payslip`, `WF Client Invoice`, `WF Client Invoice Item`
+See [`workforce_management/api/billing.py`](workforce_management/api/billing.py).
 
-### Backend APIs (`workforce_management/api/`)
-- `auth.py` — Email login, Mobile OTP request/verify, logout, profile
-- `master_data.py` — Master data CRUD, employee onboarding, user context
-- `attendance.py` — Check-in/out, geofence calculation, supervisor attendance review
-- `work_log.py` — Daily work logs, measurements, photos, material entries
-- `verification.py` — Supervisor daily queue, line-level review, day finalization
-- `inventory.py` — Site stock, inward, transfers, movement ledger
-- `assets.py` — Asset registry, issue, return, damage/maintenance reporting
-- `payroll.py` — Payroll preview, runs, adjustments, approvals, CSV export, `get_my_payslips`
-- `billing.py` — Billable work preview, GST invoice creation, payments, cancellation
-- `analytics.py` — Executive dashboard KPIs, 14-day trend, work order progress, site financials
+## Who can see what
 
-### Frontend Routes & RBAC Matrix
-
-| Route | Field Employee | Supervisor | Director | Administrator |
+| Screens | Employee | Supervisor | Director | Admin |
 |---|:---:|:---:|:---:|:---:|
-| `/field/attendance`, `/field/work-log`, `/field/assets`, `/field/payslips`, `/profile` | ✅ | ✅ | ✅ | ✅ |
-| `/supervisor/attendance`, `/supervisor/verification`, `/inventory`, `/assets` | ❌ | ✅ | ✅ | ✅ |
-| `/admin` (Command Center), `/payroll`, `/billing` | ❌ | ❌ | ✅ | ✅ |
-| `/admin/clients`, `/projects`, `/sites`, `/activities`, `/work-orders`, `/materials`, `/employees` | ❌ | ❌ | Read-only | ✅ |
+| Own attendance, work logs, tools and payslips | Yes | Yes | Yes | Yes |
+| Team attendance, approvals, stock and tools | No | Yes | Yes | Yes |
+| Dashboard, payroll and billing | No | No | Yes | Yes |
+| Clients, projects, sites and other master data | No | No | Read only | Yes |
 
----
+## Tech stack
 
-## Local Installation & Bench Setup
+- **Backend:** Python, Frappe Framework v16, MariaDB, Redis
+- **Frontend:** React 19, Vite, Tailwind CSS, Recharts
+- **Maps:** Leaflet and OpenStreetMap
 
-1. **Get & install app into your Frappe bench:**
-   ```bash
-   bench get-app /path/to/workforce_management
-   bench --site <your-site> install-app workforce_management
-   bench --site <your-site> migrate
-   ```
-2. **Create default Operations Admin & Site Supervisor accounts:**
-   ```bash
-   bench --site <your-site> execute workforce_management.setup_roles_users.create_default_accounts
-   ```
-   Default accounts created idempotently:
-   - **Operations Admin:** `admin@workforce.local` / `Admin@1234` (`EMP-ADMIN-01`)
-   - **Site Supervisor:** `rajesh.supervisor@workforce.local` / `Super@1234` (`EMP-SUP-01`)
-3. **Build Frontend & Frappe Assets:**
-   ```bash
-   cd apps/workforce_management/frontend && npm install && npm run build
-   cd /path/to/frappe-bench && bench build --app workforce_management
-   ```
-4. **WSL2 / Chrome GPS Note:**
-   Browser Geolocation API requires a secure context (`https://` or `http://localhost`). When testing over a non-localhost `.localhost` or `.local` hostname in Chrome on WSL2, either access via `http://localhost:8000/workforce` or add the origin to `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
+## Installation
 
----
-
-## Mobile OTP Authentication (Dev OTP Toast)
-
-1. On the login screen, switch to **Mobile + OTP** and enter any active employee's registered mobile number (e.g., `9999900002` for Site Supervisor).
-2. A 6-digit OTP is generated in Redis (5-minute expiry, 5-attempt lockout) and displayed directly in a **Dev Mode OTP** toast & banner for instant demo login.
-
----
-
-## Verification Suite
-
-Run end-to-end backend & RBAC verification scripts against your site:
+You need a working Frappe v16 bench.
 
 ```bash
-# Phase 5: Payroll, Billing, Analytics & Phase 3/4 Regression
-/path/to/frappe-bench/env/bin/python apps/workforce_management/verify_phase5.py
+bench get-app https://github.com/nahusha25/Workforce-Management.git
+bench --site <your-site> install-app workforce_management
+bench --site <your-site> migrate
+```
 
-# Phase 6: Non-Administrator Admin RBAC, Supervisor Restrictions & Dev OTP Toast Login
+Create the first admin and supervisor. Choose your own strong passwords:
+
+```bash
+bench --site <your-site> execute workforce_management.setup_roles_users.create_default_accounts \
+  --kwargs "{'admin_password': '<strong-password>', 'supervisor_password': '<another-strong-password>'}"
+```
+
+Build the frontend from your bench folder:
+
+```bash
+cd apps/workforce_management/frontend
+npm install
+npm run build
+cd ../../..
+bench build --app workforce_management
+```
+
+Then open `/workforce` on your site. Browsers only share GPS location over `https://` or on `localhost`.
+
+## Before using it in production
+
+Mobile OTP login is for **demos only**. It shows the code on screen instead of sending an SMS. Connect an SMS provider, and stop returning and logging the code, before putting the app online.
+
+## Checks
+
+These scripts create and change data, so run them on a test site only:
+
+```bash
 bench --site <your-site> execute workforce_management.verify_phase6.run
 ```
+
+`verify_phase5.py` in the repository root covers payroll, billing and the dashboard.
+
+## Author
+
+Nahusha R: [Portfolio](https://nahushar.online) | [LinkedIn](https://www.linkedin.com/in/nahushar)
