@@ -17,13 +17,14 @@ Built with Frappe Framework v16 and React for construction, telecom and infrastr
 
 | Area | What it does |
 |---|---|
-| Attendance | GPS check-in and check-out, optional selfie, supervisor review |
+| Attendance | GPS check-in with a live site radar, check-out for overnight shifts, optional selfie, supervisor review, closing forgotten shifts |
 | Work logs | Measurements with automatic totals, photos, stock and local purchases |
-| Approval | Daily queue with line-by-line decisions |
+| Approval | Daily queue with line-by-line decisions, and a notice of other days still waiting |
 | Stock and tools | Site balances, transfers, and tool issue, return and damage reports |
-| Payroll | Daily, hourly and monthly pay, overtime past 8 hours at the normal rate, reimbursements, CSV export, payslips |
-| Billing | 18% GST invoices, payments and a printable tax invoice |
+| Payroll | Daily, hourly and monthly pay, overtime past 8 hours at the normal rate, reimbursements, draft runs you can discard, CSV export, payslips |
+| Billing | 18% GST invoices, payments, overdue tracking and a printable tax invoice |
 | Dashboard | Attendance, output, spending, margin and a 14-day trend |
+| Interface | Light and dark themes, phone layout, search with Ctrl K |
 
 ## A problem worth explaining: billing work only once
 
@@ -39,6 +40,8 @@ See [`workforce_management/api/billing.py`](workforce_management/api/billing.py)
 | Team attendance, approvals, stock and tools | No | Yes | Yes | Yes |
 | Dashboard, payroll and billing | No | No | Yes | Yes |
 | Clients, projects, sites and other master data | No | No | Read only | Yes |
+
+Main addresses: `/workforce` opens the app, `/tools` is the asset register and `/my-profile` is the profile page. The old in-app `/assets` and `/profile` links redirect.
 
 ## Tech stack
 
@@ -77,17 +80,23 @@ Then open `/workforce` on your site. Browsers only share GPS location over `http
 
 ## Before using it in production
 
-Mobile OTP login is for **demos only**. It shows the code on screen instead of sending an SMS. Connect an SMS provider, and stop returning and logging the code, before putting the app online.
+Mobile OTP login is for **demos only**. It shows the code on screen instead of sending an SMS. Anyone who knows a registered mobile number can sign in as that person. Connect an SMS provider, and stop returning the code to the browser, before putting the app online.
 
 ## Checks
 
-These scripts create and change data, so run them on a test site only:
+Run these on a test site only:
 
 ```bash
+# Pay, stock, approval and access rules. Rolls back its data.
+bench --site <your-site> execute workforce_management.verify_fixes.run
+
+# Roles and sign-in. Creates and changes data.
 bench --site <your-site> execute workforce_management.verify_phase6.run
 ```
 
-`verify_phase5.py` in the repository root covers payroll, billing and the dashboard.
+`verify_phase5.py` in the repository root covers payroll, billing and the dashboard. It also creates and changes data.
+
+The design rules are in [`DESIGN.md`](DESIGN.md).
 
 ## Author
 
