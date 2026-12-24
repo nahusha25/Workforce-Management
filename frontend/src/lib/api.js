@@ -50,21 +50,42 @@ function extractFrappeError(data) {
   return data?.message || 'Request failed';
 }
 
+// A stale token would make the server reject these before they run
+const PUBLIC_METHODS = new Set([
+  'workforce_management.auth.wf_login',
+  'workforce_management.auth.wf_verify_otp',
+  'workforce_management.api.auth.request_mobile_otp',
+]);
+
+export const SESSION_EXPIRED_EVENT = 'wf:session-expired';
+
 export async function callMethod(method, params = {}) {
-  const token = getAuthToken();
-  const res = await fetch(`/api/method/${method}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { 'X-Workforce-Token': token } : {}),
-    },
-    credentials: 'omit',
-    body: JSON.stringify(params),
-  });
+  const token = PUBLIC_METHODS.has(method) ? '' : getAuthToken();
+  let res;
+  try {
+    res = await fetch(`/api/method/${method}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'X-Workforce-Token': token } : {}),
+      },
+      credentials: 'omit',
+      body: JSON.stringify(params),
+    });
+  } catch {
+    throw new Error('Cannot reach the server. Check your connection and try again.');
+  }
 
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(extractFrappeError(json));
+    const err = new Error(extractFrappeError(json));
+    err.status = res.status;
+    // Ignore late failures from a session that has already been replaced
+    if (res.status === 401 && token && token === getAuthToken()) {
+      clearAuthToken();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
+    throw err;
   }
   return json.message;
 }

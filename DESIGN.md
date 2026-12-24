@@ -1,75 +1,49 @@
-# Workforce Management System — Design System (`DESIGN.md`)
+# Workforce Management: Design System
 
-> **Aesthetic Direction:** Modern Industrial-SaaS Command Center  
-> High-clarity field operations & ERP workspace designed for Field Employees, Supervisors, Directors, and Administrators.
+**Direction: the site drawing.** The product checks people and work against places on a map, so it borrows from
+blueprints: drawing ink, a fine grid, cobalt linework, and hi-vis yellow for whatever is live.
 
----
+All tokens live in `frontend/src/index.css`.
 
-## 1. Color Palette & Tokens
+## 1. Colour
 
-| Token | Hex | Usage |
-|---|---|---|
-| **Canvas Background** | `#F8FAFC` (`slate-50`) | Main application background |
-| **Surface / Card** | `#FFFFFF` | Elevated cards, drawers, modals, tables |
-| **Card Border** | `#E2E8F0` (`slate-200`) | Crisp `1px solid` structural borders |
-| **Sidebar Surface** | `#0F172A` (`slate-900`) | Collapsible dark desktop navigation sidebar |
-| **Sidebar Active** | `#1E293B` (`slate-800`) | Active nav item & hover highlight |
-| **Primary Action** | `#4F46E5` (`indigo-600`) | Primary buttons, active indicators, focus rings |
-| **Primary Hover** | `#4338CA` (`indigo-700`) | Hover state for primary actions |
-| **Text Primary** | `#0F172A` (`slate-900`) | Headings, primary data values |
-| **Text Secondary** | `#475569` (`slate-600`) | Labels, table metadata |
-| **Text Muted** | `#94A3B8` (`slate-400`) | Placeholders, subtle captions |
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `canvas` | `#F3F5FA` | `#070D1D` | Page background |
+| `surface` / `bg-white` | `#FFFFFF` | `#0E1830` | Cards, drawers, fields |
+| `ink` | `#0A1530` | same | Sidebar, hero bands, overlays, phone tab bar |
+| `indigo-600` | `#1F4BE8` | `#8EADFF` text, `#2F5BF0` fill | Actions, links, focus |
+| `hivis` | `#D6FF3F` | same | Live state and current location only, always on ink |
+| `slate-*` | neutral | scale swaps ends | Text and borders |
 
-### Semantic Status Pills
-- **Emerald (`#10B981` / `emerald-50` bg, `emerald-700` text, `emerald-200` border):** Active, Approved, Completed, Paid, Regular, Within Geofence
-- **Amber (`#F59E0B` / `amber-50` bg, `amber-700` text, `amber-200` border):** Pending, Draft, In Progress, Correction Required, Contract, Warning
-- **Rose (`#EF4444` / `rose-50` bg, `rose-700` text, `rose-200` border):** Inactive, Rejected, Cancelled, Overdue, Out of Geofence
-- **Indigo (`#4F46E5` / `indigo-50` bg, `indigo-700` text, `indigo-200` border):** Issued, Assigned, In Review
-- **Slate (`#64748B` / `slate-100` bg, `slate-700` text, `slate-200` border):** Neutral / Archived
+- The Tailwind `indigo` scale is remapped to cobalt. Do not hard-code hex values in pages.
+- Dark mode is the `.dark` class on `<html>`, stored in `localStorage.wf_theme`. The neutral and status scales swap
+  ends there, so pages need no `dark:` classes. On an `ink` surface, use `text-white/70` or fixed colours, never
+  `slate-*` or `amber-200/300`, which change with the theme.
+- Status: emerald is good, amber is waiting, rose is a problem, cobalt is in progress. Always with a text label.
+- Charts use `--chart-1` to `--chart-3`, checked for colour-blind separation in both themes. One y-axis per chart.
 
----
+## 2. Type
 
-## 2. Typography
+Archivo Variable, bundled with the app (no Google Fonts request). `.page-title` and `.font-wide` use its width axis
+for titles and headline figures. `.font-mono-num` gives tabular figures for codes, money, quantities and times.
 
-Loaded via Google Fonts in `index.html`:
-- **UI & Headings:** `Plus Jakarta Sans` (`400, 500, 600, 700`)
-- **Monospace / Numeric Data:** `JetBrains Mono` (`400, 500, 600`) with `font-variant-numeric: tabular-nums`
+## 3. Shell
 
-**Usage Rules:**
-- Always apply `.font-mono-num` (`JetBrains Mono` + `tabular-nums`) for:
-  - Employee codes (`EMP-001`)
-  - GPS coordinates (`12.971599, 77.594566`)
-  - Geofence radii (`150 m`)
-  - Unit rates, currency amounts, quantities, and work order targets.
+- Desktop: ink sidebar (264px, or 76px collapsed; exposed as `--sidebar-w`), 64px header with search and theme toggle.
+- Phone: compact header and a floating tab bar with four role actions and the menu.
+- Pages load on demand (`React.lazy`) and are guarded by role in `App.jsx`. The API enforces access as well.
 
----
+## 4. Components (`frontend/src/components/ui/`)
 
-## 3. Layout Architecture (Dual-Mode Shell)
+- `Button`: primary, secondary, ghost, danger, quietDanger; `icon`, `iconRight`, `loading`
+- `DataTable`: search, filters, sortable columns, 25 rows a page
+- `SlideOverDrawer` for create and edit; `Modal` and `ConfirmDialog` for decisions; `Lightbox` for photos
+- `StatCard`, `Badge`, `StatusBadge`, `EmptyState`, `Skeleton`, `FormField`
+- Outside `ui/`: `GeofenceRadar` (live position against the site boundary), `SitePlan` (sign-in artwork), `BrandMark`
 
-- **Desktop (`lg:` and above):**
-  - Collapsible dark `#0F172A` left sidebar (`256px` expanded, `72px` collapsed) with role badge, grouped navigation, and quick collapse toggle.
-  - Sticky `64px` top header (`bg-white/90 backdrop-blur border-b border-slate-200`) with page breadcrumbs, search/command hint, and user profile menu.
-- **Mobile (`< lg`):**
-  - Clean sticky top bar with app title & user avatar.
-  - Native-style fixed bottom tab bar (`64px`) with primary role actions and "More" drawer trigger.
-
----
-
-## 4. UX & Component Standards
-
-1. **Slide-Over Drawers for Forms:** All Create / Edit workflows open in a right-hand `SlideOverDrawer` (animated via `framer-motion`) with sticky header, scrollable form body, and sticky footer actions. Never use full-page form reloads.
-2. **Data Tables:** Use `DataTable` with built-in search, filter chips, loading skeletons (`Skeleton`), and rich `EmptyState` with icon + CTA.
-3. **Feedback:** Every mutation triggers a `sonner` toast (`toast.success` / `toast.error`) and refreshes the list cleanly.
-4. **Interactive Maps:** Geographic site selection uses Leaflet (`react-leaflet`) with click/drag marker placement and a live visual geofence radius circle (`L.Circle`).
-5. **Reusable UI Kit (`frontend/src/components/ui/`):**
-   - `Button` — Primary, Secondary, Ghost, Danger variants with loading spinner support
-   - `Card` — Surface container with `1px solid #E2E8F0` and soft shadow
-   - `Badge` — Semantic status pills
-   - `SlideOverDrawer` — Animated right-hand drawer for Add/Edit
-   - `DataTable` — Searchable, filterable, responsive table with skeleton & empty states
-   - `StatCard` — KPI summary card with icon & trend/subtext
-   - `EmptyState` — Polished zero-state with icon, message, and action button
-   - `Skeleton` — Shimmer placeholders for tables and cards
+Use `localDate()` for default dates; `toISOString()` gives yesterday in India before 05:30. Use `readImage()` for
+photo uploads; it shrinks them first. Mark a printable block `print-sheet` and only that block prints.
 
 ---
 

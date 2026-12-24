@@ -52,8 +52,7 @@ export function CommandPalette({ open, onOpen, onClose, navItems = [] }) {
       setQuery('');
       setSearchResults([]);
       setActiveIndex(0);
-      const id = setTimeout(() => inputRef.current?.focus(), 20);
-      return () => clearTimeout(id);
+      inputRef.current?.focus();
     }
   }, [open]);
 
@@ -67,21 +66,25 @@ export function CommandPalette({ open, onOpen, onClose, navItems = [] }) {
       return;
     }
 
+    let stale = false; // a slow earlier search must not replace newer results
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
         const res = await callMethod('workforce_management.api.analytics.global_search', {
           query: trimmed,
         });
-        setSearchResults(res?.results || []);
+        if (!stale) setSearchResults(res?.results || []);
       } catch {
-        setSearchResults([]);
+        if (!stale) setSearchResults([]);
       } finally {
-        setSearching(false);
+        if (!stale) setSearching(false);
       }
     }, 250);
 
-    return () => clearTimeout(timer);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
   }, [query, open]);
 
   const filteredNav = useMemo(() => {
@@ -159,7 +162,7 @@ export function CommandPalette({ open, onOpen, onClose, navItems = [] }) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4">
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-ink/45 backdrop-blur-[2px]"
         onClick={onClose}
       />
 
@@ -201,8 +204,8 @@ export function CommandPalette({ open, onOpen, onClose, navItems = [] }) {
             <>
               {navCount > 0 && (
                 <div>
-                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    Quick Navigation
+                  <p className="px-2.5 py-1 text-xs font-medium text-slate-500">
+                    Go to
                   </p>
                   <div className="space-y-0.5">
                     {combinedItems.slice(0, navCount).map((item, idx) => {
@@ -247,8 +250,8 @@ export function CommandPalette({ open, onOpen, onClose, navItems = [] }) {
 
               {combinedItems.length > navCount && (
                 <div>
-                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    Matching Records
+                  <p className="px-2.5 py-1 text-xs font-medium text-slate-500">
+                    Records
                   </p>
                   <div className="space-y-0.5">
                     {combinedItems.slice(navCount).map((item, offset) => {
@@ -280,7 +283,7 @@ export function CommandPalette({ open, onOpen, onClose, navItems = [] }) {
                               <p className="text-[11px] text-slate-500 truncate">{item.subtitle}</p>
                             </div>
                           </div>
-                          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">
                             {meta.label}
                           </span>
                         </button>
@@ -305,7 +308,7 @@ export function CommandPalette({ open, onOpen, onClose, navItems = [] }) {
               <CornerDownLeft className="h-3 w-3" /> Open
             </span>
           </div>
-          <span>Role-scoped search</span>
+          <span>Shows only what your role can open</span>
         </div>
       </div>
     </div>

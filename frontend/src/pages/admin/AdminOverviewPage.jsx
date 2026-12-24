@@ -1,462 +1,506 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Building2,
-  FolderKanban,
-  MapPin,
-  Wrench,
-  ClipboardList,
-  Package,
-  Users,
   ArrowRight,
-  UsersRound,
+  Boxes,
+  Briefcase,
+  Building2,
+  CheckCircle2,
+  ClipboardList,
+  FolderKanban,
+  Hammer,
   IndianRupee,
+  ListChecks,
+  MapPin,
+  Package,
+  Receipt,
+  Table2,
   TrendingUp,
   AlertTriangle,
-  Receipt,
-  Boxes,
-  Hammer,
-  ListChecks,
-  Filter,
+  ChartColumn,
+  Users,
+  Wallet,
+  Wrench,
 } from 'lucide-react';
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  Bar,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { useAuth } from '@/components/auth/AuthContext';
+import { cn, formatINR, localDate, localDateOffset } from '@/lib/utils';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  StatCard,
-  KpiCardSkeleton,
   Badge,
   Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Input,
+  KpiCardSkeleton,
+  Select,
+  Skeleton,
+  StatCard,
 } from '@/components/ui';
 
-function defaultStartDate() {
-  const d = new Date();
-  d.setDate(d.getDate() - 29);
-  return d.toISOString().slice(0, 10);
+const MODULES = [
+  { title: 'Clients', to: '/admin/clients', icon: Building2, key: 'clients' },
+  { title: 'Projects', to: '/admin/projects', icon: FolderKanban, key: 'projects' },
+  { title: 'Sites', to: '/admin/sites', icon: MapPin, key: 'sites' },
+  { title: 'Work orders', to: '/admin/work-orders', icon: ClipboardList, key: 'work_orders' },
+  { title: 'Activities', to: '/admin/activities', icon: Wrench, key: 'activities' },
+  { title: 'Materials', to: '/admin/materials', icon: Package, key: 'materials' },
+  { title: 'Employees', to: '/admin/employees', icon: Users, key: 'employees' },
+  { title: 'Subcontractors', to: '/admin/subcontractors', icon: Briefcase, key: 'subcontractors' },
+];
+
+const ALERT_ICONS = { verification: ListChecks, low_stock: Boxes, assets: Hammer, billing: Receipt };
+const ALERT_DOTS = { rose: 'text-rose-400', amber: 'text-amber-400', indigo: 'text-[#95b1ff]' };
+
+const compactINR = (v) =>
+  `₹${new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(v)}`;
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  return h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-function defaultEndDate() {
-  return new Date().toISOString().slice(0, 10);
+/** One cell per active employee, lit when they have checked in today. */
+function CrewStrip({ present, total }) {
+  if (!total) return null;
+  const cells = Math.min(total, 60);
+  const lit = total > 60 ? Math.round((present / total) * 60) : Math.min(present, cells);
+  return (
+    <div className="flex flex-wrap gap-1.5" role="img" aria-label={`${present} of ${total} crew checked in`}>
+      {Array.from({ length: cells }).map((_, i) => (
+        <span
+          key={i}
+          className={cn(
+            'h-7 w-3.5 rounded-[4px]',
+            i < lit ? 'bg-hivis' : 'bg-white/10 ring-1 ring-inset ring-white/15'
+          )}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ChartTooltip({ active, payload, format = (v) => v }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-xl bg-white border border-slate-200 shadow-lift px-3 py-2.5 text-xs">
+      <p className="font-semibold text-slate-900 mb-1.5">{payload[0].payload.label}</p>
+      {payload.map((p) => (
+        <p key={p.dataKey} className="flex items-center gap-2 text-slate-600 mt-1">
+          <span className="h-2 w-2 rounded-[2px]" style={{ background: p.fill }} />
+          {p.name}
+          <span className="ml-auto pl-4 font-bold text-slate-900 font-mono-num">{format(p.value)}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+const axisTick = { fontSize: 11, fill: 'var(--chart-ink)' };
+const cursor = { fill: 'var(--chart-grid)', opacity: 0.45 };
+
+function TrendCharts({ trend }) {
+  const margin = { top: 8, right: 4, left: 0, bottom: 0 };
+  return (
+    <>
+      <div className="flex items-center gap-4 text-xs text-slate-600 mb-3">
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: 'var(--chart-1)' }} /> Verified work
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: 'var(--chart-2)' }} /> Material spend
+        </span>
+      </div>
+      <div className="h-52">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={trend} margin={margin} barGap={2} syncId="trend">
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="label" hide />
+            <YAxis width={52} tick={axisTick} axisLine={false} tickLine={false} tickFormatter={compactINR} />
+            <Tooltip cursor={cursor} content={<ChartTooltip format={(v) => formatINR(v, 0)} />} />
+            <Bar dataKey="verified_work_value" name="Verified work" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={14} />
+            <Bar dataKey="material_spend" name="Material spend" fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={14} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="text-xs text-slate-600 mt-4 mb-2">Crew on site</p>
+      <div className="h-24">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={trend} margin={margin} syncId="trend">
+            <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
+            <XAxis dataKey="label" tick={axisTick} axisLine={false} tickLine={false} minTickGap={16} />
+            <YAxis width={52} tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} tickCount={3} />
+            <Tooltip cursor={cursor} content={<ChartTooltip />} />
+            <Bar dataKey="attendance_count" name="Checked in" fill="var(--chart-3)" radius={[4, 4, 0, 0]} maxBarSize={14} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </>
+  );
+}
+
+function TrendTable({ trend }) {
+  return (
+    <div className="max-h-[21rem] overflow-auto">
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 bg-white text-xs text-slate-500">
+          <tr className="[&>th]:py-2 [&>th]:font-semibold text-right">
+            <th className="text-left">Date</th>
+            <th>Verified work</th>
+            <th>Material spend</th>
+            <th>Crew</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 font-mono-num text-right text-slate-700">
+          {trend.map((d) => (
+            <tr key={d.date} className="[&>td]:py-2">
+              <td className="text-left">{d.label}</td>
+              <td>{formatINR(d.verified_work_value, 0)}</td>
+              <td>{formatINR(d.material_spend, 0)}</td>
+              <td>{d.attendance_count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function AdminOverviewPage() {
-  const [masterStats, setMasterStats] = useState(null);
-  const [execData, setExecData] = useState(null);
+  const { user } = useAuth();
+  const [counts, setCounts] = useState(null);
   const [sites, setSites] = useState([]);
+  const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  const [startDate, setStartDate] = useState(defaultStartDate);
-  const [endDate, setEndDate] = useState(defaultEndDate);
+  const [error, setError] = useState('');
+  const [startDate, setStartDate] = useState(() => localDateOffset(-29));
+  const [endDate, setEndDate] = useState(() => localDate());
   const [projectSite, setProjectSite] = useState('');
+  const [showTable, setShowTable] = useState(false);
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    Promise.all([
+      callMethod('workforce_management.api.master_data.get_master_data_overview'),
+      callMethod('workforce_management.api.master_data.list_sites'),
+    ])
+      .then(([overview, siteList]) => {
+        setCounts(overview);
+        setSites(siteList || []);
+      })
+      .catch((err) => toast.error(err.message));
+  }, []);
 
   const loadDashboard = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [mStats, eData, siteList] = await Promise.all([
-        callMethod('workforce_management.api.master_data.get_master_data_overview'),
-        callMethod('workforce_management.api.analytics.get_executive_dashboard', {
-          start_date: startDate,
-          end_date: endDate,
-          project_site: projectSite || null,
-        }),
-        sites.length
-          ? Promise.resolve(sites)
-          : callMethod('workforce_management.api.master_data.list_sites'),
-      ]);
-      setMasterStats(mStats);
-      setExecData(eData);
-      if (!sites.length && Array.isArray(siteList)) setSites(siteList);
-    } catch {
-      // handled gracefully
-    } finally {
-      setLoading(false);
+    if (!startDate || !endDate) return;
+    if (startDate > endDate) {
+      setError('The start date is after the end date.');
+      return;
     }
-  }, [startDate, endDate, projectSite, sites]);
+    const request = ++requestRef.current;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await callMethod('workforce_management.api.analytics.get_executive_dashboard', {
+        start_date: startDate,
+        end_date: endDate,
+        project_site: projectSite || null,
+      });
+      if (request === requestRef.current) setData(res);
+    } catch (err) {
+      if (request === requestRef.current) setError(err.message || 'The dashboard could not be loaded.');
+    } finally {
+      if (request === requestRef.current) setLoading(false);
+    }
+  }, [startDate, endDate, projectSite]);
 
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard]);
 
-  const kpis = execData?.kpis || {};
-  const trend = execData?.daily_trend || [];
-  const workOrders = execData?.work_order_progress || [];
-  const siteFinancials = execData?.site_financials || [];
-  const alertItems = execData?.alerts?.items || [];
-
-  const modules = [
-    {
-      title: 'Clients',
-      desc: 'Client companies, billing info & tax IDs',
-      to: '/admin/clients',
-      icon: Building2,
-      count: masterStats?.clients ?? 0,
-    },
-    {
-      title: 'Projects',
-      desc: 'Client projects, timelines & status',
-      to: '/admin/projects',
-      icon: FolderKanban,
-      count: masterStats?.projects ?? 0,
-    },
-    {
-      title: 'Project Sites',
-      desc: 'GPS coordinates, geofence radii & supervisors',
-      to: '/admin/sites',
-      icon: MapPin,
-      count: masterStats?.sites ?? 0,
-    },
-    {
-      title: 'Activities & Rates',
-      desc: 'Billable work activities, UOMs & unit rates',
-      to: '/admin/activities',
-      icon: Wrench,
-      count: masterStats?.activities ?? 0,
-    },
-    {
-      title: 'Work Orders',
-      desc: 'Site work orders, billing basis & targets',
-      to: '/admin/work-orders',
-      icon: ClipboardList,
-      count: masterStats?.work_orders ?? 0,
-    },
-    {
-      title: 'Materials Catalogue',
-      desc: 'Consumable materials & standard unit costs',
-      to: '/admin/materials',
-      icon: Package,
-      count: masterStats?.materials ?? 0,
-    },
-    {
-      title: 'Employees',
-      desc: 'Onboarding, roles, pay rates & site access',
-      to: '/admin/employees',
-      icon: Users,
-      count: masterStats?.employees ?? 0,
-    },
-  ];
-
-  const alertIcons = {
-    verification: ListChecks,
-    low_stock: Boxes,
-    assets: Hammer,
-    billing: Receipt,
-  };
+  const kpis = data?.kpis || {};
+  const trend = data?.daily_trend || [];
+  const workOrders = data?.work_order_progress || [];
+  const siteFinancials = data?.site_financials || [];
+  const alerts = data?.alerts?.items || [];
+  const assets = kpis.asset_counts || {};
+  const margin = kpis.estimated_gross_margin || 0;
+  const siteLabel = sites.find((s) => s.name === projectSite)?.site_name;
 
   return (
     <div className="space-y-6">
-      {/* Header & Filter Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Operations Command Center</h1>
+          <h1 className="page-title">
+            {greeting()}, {(user?.full_name || 'there').split(' ')[0]}
+          </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Live Operations, Financial Margin &amp; Field Execution Overview
+            {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {siteLabel ? ` · ${siteLabel}` : ' · All sites'}
           </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 bg-white p-2 rounded-xl border border-slate-200 shadow-2xs">
-          <div className="flex items-center gap-1.5 px-2 text-xs font-medium text-slate-500">
-            <Filter className="h-3.5 w-3.5" />
-            <span>Filters</span>
-          </div>
-          <input
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+          <Input
             type="date"
+            aria-label="From date"
             value={startDate}
+            max={endDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="h-8 px-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-mono-num"
+            className="sm:w-40"
           />
-          <span className="text-xs text-slate-400">to</span>
-          <input
+          <Input
             type="date"
+            aria-label="To date"
             value={endDate}
+            min={startDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="h-8 px-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-mono-num"
+            className="sm:w-40"
           />
-          <select
+          <Select
+            aria-label="Site"
             value={projectSite}
             onChange={(e) => setProjectSite(e.target.value)}
-            className="h-8 px-2.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 max-w-[180px]"
+            className="col-span-2 sm:w-52"
           >
-            <option value="">All Project Sites</option>
+            <option value="">All sites</option>
             {sites.map((s) => (
               <option key={s.name} value={s.name}>
                 {s.site_name || s.name}
               </option>
             ))}
-          </select>
-          {projectSite && (
-            <Button variant="ghost" size="sm" onClick={() => setProjectSite('')}>
-              Reset
-            </Button>
-          )}
+          </Select>
         </div>
       </div>
 
-      {/* Executive KPIs */}
-      {loading && !execData ? (
-        <KpiCardSkeleton count={4} />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatCard
-            label="Today's Attendance Rate"
-            value={`${kpis.today_attendance_rate ?? 0}%`}
-            subtext={`${kpis.today_attendance_count ?? 0} of ${kpis.active_employees ?? 0} active staff`}
-            icon={UsersRound}
-            tone="indigo"
-            progressPct={kpis.today_attendance_rate ?? 0}
-            progressLabel="Checked in"
-          />
-          <StatCard
-            label="Verified Billable Output"
-            value={formatINR(kpis.verified_billable_value, 0)}
-            subtext={`${kpis.pending_verifications ?? 0} pending verifications`}
-            icon={IndianRupee}
-            tone="emerald"
-          />
-          <StatCard
-            label="Total Spend & Reimbursements"
-            value={formatINR((kpis.material_spend || 0) + (kpis.payroll_cost || 0), 0)}
-            subtext={`Mat: ${formatINR(kpis.material_spend, 0)} · Pay: ${formatINR(kpis.payroll_cost, 0)}`}
-            icon={Package}
-            tone="amber"
-          />
-          <StatCard
-            label="Est. Gross Margin"
-            value={formatINR(kpis.estimated_gross_margin, 0)}
-            subtext={`${kpis.estimated_margin_pct ?? 0}% margin · AR: ${formatINR(kpis.outstanding_receivables, 0)}`}
-            icon={TrendingUp}
-            tone={(kpis.estimated_gross_margin || 0) >= 0 ? 'emerald' : 'rose'}
-          />
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800"
+        >
+          {error}
+          <Button variant="secondary" size="sm" onClick={loadDashboard}>
+            Try again
+          </Button>
         </div>
       )}
 
-      {/* Actionable Alerts Strip */}
-      {alertItems.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {alertItems.map((al) => {
-            const Icon = alertIcons[al.type] || AlertTriangle;
-            const toneStyles =
-              al.severity === 'rose'
-                ? 'border-rose-200 bg-rose-50/60 hover:bg-rose-50 text-rose-800'
-                : al.severity === 'amber'
-                ? 'border-amber-200 bg-amber-50/60 hover:bg-amber-50 text-amber-800'
-                : 'border-indigo-200 bg-indigo-50/60 hover:bg-indigo-50 text-indigo-800';
+      {/* Today */}
+      <section className="blueprint rounded-3xl text-white overflow-hidden grid lg:grid-cols-[1.15fr_1fr]">
+        <div className="p-6 sm:p-8">
+          <p className="flex items-center gap-2.5 text-sm font-medium text-white/75">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inset-0 rounded-full bg-hivis animate-ping-ring" />
+              <span className="relative h-2.5 w-2.5 rounded-full bg-hivis" />
+            </span>
+            Checked in today
+          </p>
+          {data ? (
+            <>
+              <p className="mt-4 flex items-baseline gap-3 font-wide font-mono-num">
+                <span className="text-6xl sm:text-7xl font-extrabold tracking-[-0.04em] leading-none">
+                  {kpis.today_attendance_count ?? 0}
+                </span>
+                <span className="text-lg text-white/65 font-semibold">of {kpis.active_employees ?? 0} crew</span>
+              </p>
+              <div className="mt-7">
+                <CrewStrip present={kpis.today_attendance_count || 0} total={kpis.active_employees || 0} />
+              </div>
+              <Link
+                to="/supervisor/attendance"
+                className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-hivis hover:underline underline-offset-4"
+              >
+                See who is on site <ArrowRight className="h-4 w-4" />
+              </Link>
+            </>
+          ) : (
+            <Skeleton className="mt-4 h-40 opacity-15" />
+          )}
+        </div>
+
+        <div className="border-t lg:border-t-0 lg:border-l border-white/10 p-3 sm:p-5 flex flex-col">
+          <p className="px-3 pt-3 pb-2 text-sm font-medium text-white/75">Needs attention</p>
+          {data && alerts.length === 0 && (
+            <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-10">
+              <CheckCircle2 className="h-7 w-7 text-hivis" />
+              <p className="font-semibold">All clear</p>
+              <p className="text-sm text-white/60">No reviews, stock or tool issues are waiting.</p>
+            </div>
+          )}
+          {alerts.map((al) => {
+            const Icon = ALERT_ICONS[al.type] || AlertTriangle;
             return (
               <Link
                 key={al.type}
                 to={al.route}
-                className={`p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${toneStyles}`}
+                className="group flex items-center gap-4 px-3 py-3 rounded-2xl hover:bg-white/8 transition-colors"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold truncate">{al.title}</p>
-                    <p className="text-[11px] opacity-80 truncate">{al.description}</p>
-                  </div>
-                </div>
-                <ArrowRight className="h-4 w-4 shrink-0 opacity-70" />
+                <span className="h-10 w-10 rounded-xl bg-white/8 flex items-center justify-center shrink-0">
+                  <Icon className={cn('h-[18px] w-[18px]', ALERT_DOTS[al.severity] || ALERT_DOTS.indigo)} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold truncate">{al.title}</span>
+                  <span className="block text-xs text-white/60 truncate mt-0.5">{al.description}</span>
+                </span>
+                <ArrowRight className="h-4 w-4 text-white/40 group-hover:text-white group-hover:translate-x-0.5 transition" />
               </Link>
             );
           })}
         </div>
+      </section>
+
+      {/* Selected period */}
+      {!data ? (
+        <KpiCardSkeleton count={4} />
+      ) : (
+        <div className={cn('grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 transition-opacity', loading && 'opacity-60')}>
+          <StatCard
+            label="Verified work"
+            value={formatINR(kpis.verified_billable_value, 0)}
+            subtext="Approved and billable in this period"
+            icon={IndianRupee}
+            tone="indigo"
+          />
+          <StatCard
+            label="Material and payroll cost"
+            value={formatINR((kpis.material_spend || 0) + (kpis.payroll_cost || 0), 0)}
+            subtext={`${formatINR(kpis.material_spend, 0)} material, ${formatINR(kpis.payroll_cost, 0)} payroll`}
+            icon={Wallet}
+            tone="amber"
+          />
+          <StatCard
+            label="Estimated margin"
+            value={formatINR(margin, 0)}
+            subtext={`${kpis.estimated_margin_pct ?? 0}% of verified work`}
+            icon={TrendingUp}
+            tone={margin >= 0 ? 'emerald' : 'rose'}
+          />
+          <StatCard
+            label="Outstanding from clients"
+            value={formatINR(kpis.outstanding_receivables, 0)}
+            subtext="Issued invoices not yet paid"
+            icon={Receipt}
+            tone="slate"
+          />
+        </div>
       )}
 
-      {/* Analytics Grid: 14-Day Trend & Work Order Progress */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-7">
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader>
             <div>
-              <CardTitle>14-Day Attendance &amp; Output Trend</CardTitle>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Daily verified billable work vs. material spend &amp; headcount
-              </p>
+              <CardTitle>Last 14 days</CardTitle>
+              <CardDescription>Work approved, material used and crew present each day</CardDescription>
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-slate-500">
-              <span className="flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-xs bg-indigo-500 inline-block" /> Billable
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-xs bg-amber-400 inline-block" /> Material
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 inline-block" /> Staff
-              </span>
-            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={showTable ? ChartColumn : Table2}
+              onClick={() => setShowTable((v) => !v)}
+            >
+              {showTable ? 'Chart' : 'Table'}
+            </Button>
           </CardHeader>
           <CardContent>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <ComposedChart data={trend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fontSize: 11, fill: '#64748B' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    yAxisId="left"
-                    tick={{ fontSize: 11, fill: '#64748B' }}
-                    axisLine={false}
-                    tickLine={false}
-                    tickFormatter={(v) => (v >= 1000 ? `₹${(v / 1000).toFixed(0)}k` : `₹${v}`)}
-                  />
-                  <YAxis
-                    yAxisId="right"
-                    orientation="right"
-                    allowDecimals={false}
-                    tick={{ fontSize: 11, fill: '#10B981' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: '10px',
-                      border: '1px solid #E2E8F0',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="verified_work_value"
-                    name="Verified Work (₹)"
-                    fill="#4F46E5"
-                    radius={[4, 4, 0, 0]}
-                    barSize={14}
-                  />
-                  <Bar
-                    yAxisId="left"
-                    dataKey="material_spend"
-                    name="Material Spend (₹)"
-                    fill="#FBBF24"
-                    radius={[4, 4, 0, 0]}
-                    barSize={14}
-                  />
-                  <Line
-                    yAxisId="right"
-                    type="monotone"
-                    dataKey="attendance_count"
-                    name="Attendance"
-                    stroke="#10B981"
-                    strokeWidth={2}
-                    dot={{ r: 3 }}
-                  />
-                </ComposedChart>
-              </ResponsiveContainer>
-            </div>
+            {!data ? <Skeleton className="h-80" /> : showTable ? <TrendTable trend={trend} /> : <TrendCharts trend={trend} />}
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="lg:col-span-5 flex flex-col">
+          <CardHeader>
             <div>
-              <CardTitle>Work Order Progress</CardTitle>
-              <p className="text-xs text-slate-500 mt-0.5">Approved quantities vs. targets</p>
+              <CardTitle>Work order progress</CardTitle>
+              <CardDescription>Approved quantity against target</CardDescription>
             </div>
-            <Link
-              to="/admin/work-orders"
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-700"
-            >
+            <Link to="/admin/work-orders" className="text-sm font-semibold text-indigo-600 hover:underline whitespace-nowrap">
               View all
             </Link>
           </CardHeader>
-          <CardContent className="space-y-4 max-h-72 overflow-y-auto">
-            {workOrders.length === 0 ? (
-              <p className="text-xs text-slate-400 py-8 text-center">No active work orders found.</p>
-            ) : (
-              workOrders.map((wo) => (
-                <div key={wo.work_order} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-800 truncate">{wo.title}</p>
-                      <p className="text-[11px] text-slate-500 truncate">
-                        {wo.work_order} · {wo.site}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-semibold font-mono-num text-indigo-600">
-                        {wo.completion_pct}%
-                      </span>
-                      <p className="text-[11px] font-mono-num text-slate-500">
-                        {wo.completed_quantity} / {wo.target_quantity} {wo.uom}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-indigo-600 rounded-full transition-all duration-300"
-                      style={{ width: `${Math.min(100, wo.completion_pct)}%` }}
-                    />
-                  </div>
-                </div>
-              ))
+          <CardContent className="space-y-5 max-h-[26rem] overflow-y-auto">
+            {data && workOrders.length === 0 && (
+              <p className="text-sm text-slate-500 py-10 text-center">No open work orders.</p>
             )}
+            {workOrders.map((wo) => {
+              const hasTarget = Number(wo.target_quantity) > 0;
+              return (
+                <div key={wo.work_order}>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{wo.title}</p>
+                      <p className="text-xs text-slate-500 truncate mt-0.5">{wo.site}</p>
+                    </div>
+                    <p className="text-lg font-bold font-wide font-mono-num text-slate-900 leading-tight">
+                      {hasTarget ? `${wo.completion_pct}%` : wo.completed_quantity}
+                    </p>
+                  </div>
+                  {hasTarget && (
+                    <div className="mt-2 h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-indigo-500 rounded-full animate-grow-x"
+                        style={{ width: `${Math.min(100, wo.completion_pct)}%` }}
+                      />
+                    </div>
+                  )}
+                  <p className="mt-1.5 text-xs text-slate-500 font-mono-num">
+                    {hasTarget
+                      ? `${wo.completed_quantity} of ${wo.target_quantity} ${wo.uom}`
+                      : `${wo.uom} approved, no target set`}
+                  </p>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       </div>
 
-      {/* Site Financial Breakdown */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+      <Card className="overflow-hidden">
+        <CardHeader className="flex-wrap">
           <div>
-            <CardTitle>Site Financial Breakdown</CardTitle>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Verified billable output vs. material spend &amp; site payroll for the selected period
-            </p>
+            <CardTitle>Margin by site</CardTitle>
+            <CardDescription>Verified work less material and payroll for the selected period</CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Badge tone="slate">Assets: {kpis.asset_counts?.total ?? 0}</Badge>
-            <Badge tone="emerald">Available: {kpis.asset_counts?.available ?? 0}</Badge>
-            <Badge tone="indigo">Assigned: {kpis.asset_counts?.assigned ?? 0}</Badge>
+            <Badge tone="emerald">{assets.available ?? 0} tools available</Badge>
+            <Badge tone="indigo">{assets.assigned ?? 0} in use</Badge>
           </div>
         </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs">
-              <tr className="border-y border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
-                <th className="py-2.5 px-4">Project Site</th>
-                <th className="py-2.5 px-4 text-right">Billable Value</th>
-                <th className="py-2.5 px-4 text-right">Material Spend</th>
-                <th className="py-2.5 px-4 text-right">Payroll Cost</th>
-                <th className="py-2.5 px-4 text-right">Net Margin</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="bg-slate-50 text-xs text-slate-500 whitespace-nowrap [&>th]:font-semibold [&>th]:py-3 [&>th]:px-5">
+                <th>Site</th>
+                <th className="text-right">Verified work</th>
+                <th className="text-right">Material</th>
+                <th className="text-right">Payroll</th>
+                <th className="text-right">Margin</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-slate-100">
               {siteFinancials.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-xs text-slate-400">
-                    No site financial activity in this period.
+                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                    {data ? 'No site activity in this period.' : 'Loading…'}
                   </td>
                 </tr>
               ) : (
                 siteFinancials.map((sf) => (
-                  <tr key={sf.site} className="hover:bg-slate-50/90 transition-colors">
-                    <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">{sf.site_name || sf.site}</td>
-                    <td className="py-3 px-4 text-right font-mono-num tabular-nums text-slate-700 whitespace-nowrap">
-                      {formatINR(sf.billable_value, 0)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono-num tabular-nums text-amber-700 whitespace-nowrap">
-                      {formatINR(sf.material_spend, 0)}
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono-num tabular-nums text-slate-700 whitespace-nowrap">
-                      {formatINR(sf.payroll_cost, 0)}
-                    </td>
+                  <tr
+                    key={sf.site}
+                    className="hover:bg-indigo-50/50 text-slate-700 whitespace-nowrap [&>td]:py-3.5 [&>td]:px-5"
+                  >
+                    <td className="font-semibold text-slate-900">{sf.site_name || sf.site}</td>
+                    <td className="text-right font-mono-num">{formatINR(sf.billable_value, 0)}</td>
+                    <td className="text-right font-mono-num">{formatINR(sf.material_spend, 0)}</td>
+                    <td className="text-right font-mono-num">{formatINR(sf.payroll_cost, 0)}</td>
                     <td
-                      className={`py-3 px-4 text-right font-mono-num tabular-nums font-semibold whitespace-nowrap ${
-                        sf.margin >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                      }`}
+                      className={cn(
+                        'text-right font-mono-num font-bold',
+                        sf.margin >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                      )}
                     >
                       {formatINR(sf.margin, 0)}
                     </td>
@@ -465,45 +509,27 @@ export function AdminOverviewPage() {
               )}
             </tbody>
           </table>
-        </CardContent>
+        </div>
       </Card>
 
-      {/* Master Data Directory */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Master Data Directory</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {modules.map((m) => {
-              const Icon = m.icon;
-              return (
-                <Link
-                  key={m.to}
-                  to={m.to}
-                  className="group p-4 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 transition-all flex items-start justify-between gap-3"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="h-9 w-9 rounded-lg bg-slate-100 group-hover:bg-indigo-100 text-slate-600 group-hover:text-indigo-600 flex items-center justify-center shrink-0 transition-colors">
-                      <Icon className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">{m.title}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">{m.desc}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-xs font-semibold font-mono-num text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
-                      {m.count}
-                    </span>
-                    <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-indigo-600 transition-colors" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
+      <section>
+        <h2 className="text-base font-bold text-slate-900 mb-3">Records</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {MODULES.map(({ title, to, icon, key }) => (
+            <Link
+              key={to}
+              to={to}
+              className="group flex items-center gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-300 hover:shadow-lift transition"
+            >
+              {React.createElement(icon, {
+                className: 'h-5 w-5 shrink-0 text-slate-400 group-hover:text-indigo-600 transition-colors',
+              })}
+              <span className="text-sm font-semibold text-slate-800 truncate">{title}</span>
+              <span className="ml-auto text-sm font-bold font-mono-num text-slate-500">{counts?.[key] ?? ''}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatINR, localDate } from '@/lib/utils';
 import {
   Button,
   DataTable,
@@ -23,6 +23,7 @@ import {
   StatCard,
   StatusBadge,
   Textarea,
+  ConfirmDialog,
 } from '@/components/ui';
 
 export function BillingPage() {
@@ -42,9 +43,9 @@ export function BillingPage() {
   const [billingStart, setBillingStart] = useState(() => {
     const d = new Date();
     d.setDate(1);
-    return d.toISOString().slice(0, 10);
+    return localDate(d);
   });
-  const [billingEnd, setBillingEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [billingEnd, setBillingEnd] = useState(() => localDate());
   const [invNotes, setInvNotes] = useState('');
   const [previewData, setPreviewData] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -55,39 +56,42 @@ export function BillingPage() {
   const [detailData, setDetailData] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [payRef, setPayRef] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [invRes, clientList, projList, siteList] = await Promise.all([
-        callMethod('workforce_management.api.billing.get_client_invoices'),
-        clients.length
-          ? Promise.resolve(clients)
-          : callMethod('workforce_management.api.master_data.list_clients'),
-        projects.length
-          ? Promise.resolve(projects)
-          : callMethod('workforce_management.api.master_data.list_projects'),
-        sites.length
-          ? Promise.resolve(sites)
-          : callMethod('workforce_management.api.master_data.list_sites'),
-      ]);
+      const invRes = await callMethod('workforce_management.api.billing.get_client_invoices');
       setInvoices(invRes?.invoices || []);
       setSummary(invRes?.summary || {});
-      if (!clients.length && Array.isArray(clientList)) setClients(clientList);
-      if (!projects.length && Array.isArray(projList)) setProjects(projList);
-      if (!sites.length && Array.isArray(siteList)) setSites(siteList);
     } catch (err) {
       toast.error(err.message || 'Failed to load invoices');
     } finally {
       setLoading(false);
     }
-  }, [clients, projects, sites]);
+  }, []);
 
   useEffect(() => {
     loadData();
+    Promise.all([
+      callMethod('workforce_management.api.master_data.list_clients'),
+      callMethod('workforce_management.api.master_data.list_projects'),
+      callMethod('workforce_management.api.master_data.list_sites'),
+    ])
+      .then(([clientList, projectList, siteList]) => {
+        setClients(clientList || []);
+        setProjects(projectList || []);
+        setSites(siteList || []);
+      })
+      .catch((err) => toast.error(err.message));
   }, [loadData]);
+
+  // A preview only describes the selection it was made for
+  useEffect(() => {
+    setPreviewData(null);
+  }, [selClient, selProject, selSite, billingStart, billingEnd]);
 
   const filteredProjects = projects.filter((p) => !selClient || p.client === selClient);
   const filteredSites = sites.filter((s) => !selProject || s.project === selProject);
@@ -206,11 +210,14 @@ export function BillingPage() {
       toast.error(err.message || 'Cancellation failed');
     } finally {
       setActionLoading(false);
+      setConfirmCancel(false);
     }
   };
 
   const filteredInvoices =
-    statusFilter === 'all' ? invoices : invoices.filter((i) => i.status === statusFilter);
+    statusFilter === 'all'
+      ? invoices
+      : invoices.filter((i) => (statusFilter === 'overdue' ? i.is_overdue : i.status === statusFilter));
 
   const columns = [
     {
@@ -246,13 +253,20 @@ export function BillingPage() {
       header: 'Balance Due',
       align: 'right',
       render: (r) => (
-        <span className="font-mono-num tabular-nums text-amber-700 whitespace-nowrap">{formatINR(r.balance_due)}</span>
+        <span className="font-mono-num tabular-nums text-amber-700 whitespace-nowrap">
+          {r.status === 'Cancelled' ? '—' : formatINR(r.balance_due)}
+        </span>
       ),
     },
     {
       key: 'status',
       header: 'Status',
-      render: (r) => <StatusBadge status={r.status} />,
+      render: (r) => (
+        <div className="flex items-center gap-1.5">
+          <StatusBadge status={r.status} />
+          {r.is_overdue && <StatusBadge status="Overdue" />}
+        </div>
+      ),
     },
   ];
 
@@ -263,11 +277,11 @@ export function BillingPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Client Billing &amp; Measurement Invoicing
+          <h1 className="page-title">
+            Client Billing
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Consolidate verified field measurements into GST invoices &amp; track collections
+            Turn verified measurements into GST invoices and track what clients owe
           </p>
         </div>
         <Button
@@ -287,34 +301,38 @@ export function BillingPage() {
           <KpiCardSkeleton count={4} />
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 print:hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 print:hidden">
           <StatCard
             label="Total Invoiced"
-            value={formatINR(summary.total_invoiced)}
+            value={formatINR(summary.total_invoiced, 0)}
             subtext="Active GST invoices"
             icon={Receipt}
             tone="indigo"
           />
           <StatCard
             label="Collected"
-            value={formatINR(summary.total_collected)}
+            value={formatINR(summary.total_collected, 0)}
             subtext="Payments received"
             icon={CheckCircle2}
             tone="emerald"
           />
           <StatCard
             label="Outstanding Balance"
-            value={formatINR(summary.outstanding_balance)}
-            subtext="Issued & partially paid"
+            value={formatINR(summary.outstanding_balance, 0)}
+            subtext={
+              summary.overdue_count
+                ? `${formatINR(summary.overdue_balance, 0)} overdue on ${summary.overdue_count} invoice${summary.overdue_count === 1 ? '' : 's'}`
+                : 'Nothing overdue'
+            }
             icon={IndianRupee}
-            tone="amber"
+            tone={summary.overdue_count ? 'rose' : 'amber'}
           />
           <StatCard
             label="Unbilled Verified Work"
-            value={formatINR(summary.unbilled_verified_work)}
+            value={formatINR(summary.unbilled_verified_work, 0)}
             subtext="Ready to invoice"
             icon={CreditCard}
-            tone="rose"
+            tone="indigo"
           />
         </div>
       )}
@@ -331,6 +349,7 @@ export function BillingPage() {
             { label: 'All', value: 'all' },
             { label: 'Draft', value: 'Draft' },
             { label: 'Issued', value: 'Issued' },
+            { label: 'Overdue', value: 'overdue' },
             { label: 'Partially Paid', value: 'Partially Paid' },
             { label: 'Paid', value: 'Paid' },
           ]}
@@ -447,7 +466,7 @@ export function BillingPage() {
             <div className="border border-slate-200 rounded-xl overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
                     <th className="py-2 px-3">Work Order</th>
                     <th className="py-2 px-3">Activity</th>
                     <th className="py-2 px-3 text-right">Verified Qty</th>
@@ -511,7 +530,7 @@ export function BillingPage() {
               </Button>
               <div className="flex items-center gap-2">
                 {(inv.status === 'Draft' || inv.status === 'Issued') && Number(inv.amount_paid) === 0 && (
-                  <Button variant="danger" onClick={handleCancelInvoice} loading={actionLoading}>
+                  <Button variant="quietDanger" onClick={() => setConfirmCancel(true)}>
                     <XCircle className="h-4 w-4" />
                     Cancel Invoice
                   </Button>
@@ -543,7 +562,7 @@ export function BillingPage() {
             {/* Client & Invoice Meta */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
               <div className="space-y-1">
-                <p className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                <p className="text-[11px] text-slate-400 font-semibold">
                   Bill To
                 </p>
                 <p className="text-sm font-bold text-slate-900">
@@ -574,7 +593,7 @@ export function BillingPage() {
             <div className="border border-slate-200 rounded-xl overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
                     <th className="py-2.5 px-3">Work Order</th>
                     <th className="py-2.5 px-3">Description</th>
                     <th className="py-2.5 px-3 text-right">Qty</th>
@@ -660,12 +679,22 @@ export function BillingPage() {
         )}
       </SlideOverDrawer>
 
+      <ConfirmDialog
+        open={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        onConfirm={handleCancelInvoice}
+        loading={actionLoading}
+        title="Cancel this invoice?"
+        description={`${inv?.invoice_number} will be cancelled and its work returned to unbilled, ready for a new invoice.`}
+        confirmLabel="Cancel invoice"
+      />
+
       {/* Print-Only Tax Invoice View */}
       {inv && (
-        <div className="hidden print:block p-8 bg-white text-slate-900">
+        <div className="print-sheet hidden print:block p-8 bg-white text-slate-900">
           <div className="flex justify-between items-start border-b-2 border-slate-900 pb-4 mb-6">
             <div>
-              <h1 className="text-2xl font-bold">TAX INVOICE</h1>
+              <h1 className="page-title">TAX INVOICE</h1>
               <p className="text-sm text-slate-600 mt-1">Workforce Management</p>
             </div>
             <div className="text-right text-sm font-mono-num">
@@ -677,13 +706,13 @@ export function BillingPage() {
 
           <div className="grid grid-cols-2 gap-6 mb-6 text-sm">
             <div>
-              <p className="font-bold text-xs uppercase text-slate-500 mb-1">Billed To</p>
+              <p className="font-bold text-xs text-slate-500 mb-1">Billed To</p>
               <p className="font-bold">{clientDet.client_name || inv.client}</p>
               {clientDet.tax_id && <p className="font-mono-num">GSTIN: {clientDet.tax_id}</p>}
               {clientDet.billing_address && <p className="whitespace-pre-line">{clientDet.billing_address}</p>}
             </div>
             <div className="text-right">
-              <p className="font-bold text-xs uppercase text-slate-500 mb-1">Project</p>
+              <p className="font-bold text-xs text-slate-500 mb-1">Project</p>
               <p className="font-semibold">{inv.project}</p>
               <p className="font-mono-num text-xs">
                 Period: {inv.billing_start} to {inv.billing_end}

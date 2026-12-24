@@ -1,3 +1,4 @@
+import secrets
 import frappe
 from frappe.utils.password import update_password
 from workforce_management.setup import ensure_roles
@@ -14,9 +15,12 @@ def _upsert_employee(
 ):
     if frappe.db.exists("WF Employee", employee_code):
         doc = frappe.get_doc("WF Employee", employee_code)
+        generated_password = None
     else:
         doc = frappe.new_doc("WF Employee")
         doc.employee_code = employee_code
+        # New accounts never get a shared default password.
+        generated_password = None if password else secrets.token_urlsafe(12)
 
     doc.full_name = full_name
     doc.email = email
@@ -35,41 +39,46 @@ def _upsert_employee(
 
     doc.save(ignore_permissions=True)
 
-    if password and doc.user and frappe.db.exists("User", doc.user):
-        update_password(doc.user, password)
+    new_password = password or generated_password
+    if new_password and doc.user and frappe.db.exists("User", doc.user):
+        update_password(doc.user, new_password)
 
-    return doc
+    return doc, generated_password
 
 
-@frappe.whitelist()
 def create_default_accounts(
     admin_mobile=None,
     supervisor_mobile=None,
     admin_password=None,
     supervisor_password=None,
 ):
-    """Idempotently create Operations Admin (EMP-ADMIN-01) and Site Supervisor (EMP-SUP-01)."""
+    """Idempotently create Operations Admin (EMP-ADMIN-01) and Site Supervisor (EMP-SUP-01).
+
+    Run from the bench CLI only; it can set passwords, so it is not exposed over HTTP.
+    Existing passwords are left alone unless a new one is passed. New accounts without
+    a password get a random one, returned once under "generated_password".
+    """
     ensure_roles()
 
     active_sites = frappe.get_all("WF Project Site", filters={"status": "Active"}, pluck="name")
-    admin_doc = _upsert_employee(
+    admin_doc, admin_generated = _upsert_employee(
         employee_code="EMP-ADMIN-01",
         full_name="Nahusha Admin",
         email="admin@workforce.local",
         mobile_number=admin_mobile or "9999900001",
         system_role="Administrator",
-        password=admin_password or "Admin@1234",
+        password=admin_password,
         sites=active_sites,
     )
 
     sup_sites = ["Izensphere"] if frappe.db.exists("WF Project Site", "Izensphere") else active_sites[:1]
-    sup_doc = _upsert_employee(
+    sup_doc, sup_generated = _upsert_employee(
         employee_code="EMP-SUP-01",
         full_name="Rajesh Verma",
         email="rajesh.supervisor@workforce.local",
         mobile_number=supervisor_mobile or "9999900002",
         system_role="Supervisor",
-        password=supervisor_password or "Super@1234",
+        password=supervisor_password,
         sites=sup_sites,
     )
 
@@ -85,12 +94,11 @@ def create_default_accounts(
 
     frappe.db.commit()
     return {
-        "admin": {"employee": admin_doc.name, "user": admin_doc.user, "role": admin_doc.system_role},
-        "supervisor": {"employee": sup_doc.name, "user": sup_doc.user, "role": sup_doc.system_role},
+        "admin": {"employee": admin_doc.name, "user": admin_doc.user, "role": admin_doc.system_role, "generated_password": admin_generated},
+        "supervisor": {"employee": sup_doc.name, "user": sup_doc.user, "role": sup_doc.system_role, "generated_password": sup_generated},
     }
 
 
-@frappe.whitelist()
 def cleanup_orphaned_wf_users():
     """Permanently delete orphaned Workforce User records that have no linked WF Employee."""
     protected = {"Administrator", "Guest", "admin@workforce.local"}
@@ -141,7 +149,6 @@ def cleanup_orphaned_wf_users():
     return {"deleted_users": deleted}
 
 
-@frappe.whitelist()
 def cleanup_stale_asset_custody():
     """Clear stale assigned_employee / assigned_employee_name on Available assets."""
     stale = frappe.get_all(

@@ -21,7 +21,7 @@ Built with Frappe Framework v16 and React for construction, telecom and infrastr
 | Work logs | Measurements with automatic totals, photos, stock and local purchases |
 | Approval | Daily queue with line-by-line decisions |
 | Stock and tools | Site balances, transfers, and tool issue, return and damage reports |
-| Payroll | Daily, hourly and monthly pay, 1.5x overtime, reimbursements, CSV export, payslips |
+| Payroll | Daily, hourly and monthly pay, overtime past 8 hours at the normal rate, reimbursements, CSV export, payslips |
 | Billing | 18% GST invoices, payments and a printable tax invoice |
 | Dashboard | Attendance, output, spending, margin and a 14-day trend |
 

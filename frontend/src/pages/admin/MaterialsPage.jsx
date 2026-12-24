@@ -148,7 +148,7 @@ export function MaterialsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Materials Catalogue</h1>
+          <h1 className="page-title">Materials Catalogue</h1>
           <p className="text-sm text-slate-500">Manage consumable materials, categories, UOMs, and standard unit costs.</p>
         </div>
         <Button onClick={openNew}>

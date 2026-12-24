@@ -1,6 +1,10 @@
 import frappe
 from frappe.utils import now_datetime
-from workforce_management.api.attendance import _get_current_employee, _require_supervisor_or_above
+from workforce_management.api.attendance import (
+    SUPERVISOR_ROLES,
+    _get_current_employee,
+    _require_supervisor_or_above,
+)
 from workforce_management.api.master_data import _parse_payload, _require_authenticated
 from workforce_management.api.work_log import _save_image_file
 
@@ -76,7 +80,7 @@ def get_assets(site=None, status=None, category=None, search=None):
     )
 
     for a in assets:
-        if a.get("current_status") != "Assigned":
+        if a.get("current_status") == "Available":
             a["assigned_employee"] = None
             a["assigned_employee_name"] = ""
 
@@ -283,7 +287,7 @@ def issue_asset(
 def return_asset(
     payload=None,
     asset=None,
-    condition="Good",
+    condition=None,
     site=None,
     remarks="",
     photo=None,
@@ -301,7 +305,7 @@ def return_asset(
         frappe.throw("Asset not found.", frappe.DoesNotExistError)
 
     doc = frappe.get_doc("WF Asset", asset)
-    if doc.current_status not in ("Assigned", "Under Maintenance"):
+    if not doc.assigned_employee and doc.current_status not in ("Assigned", "Under Maintenance"):
         frappe.throw(f"Asset '{doc.asset_code}' is not currently assigned out.")
 
     prev_employee = doc.assigned_employee
@@ -359,13 +363,13 @@ def log_asset_issue(
 
     # Check permissions: Supervisor+ OR currently assigned Field Employee
     roles = set(frappe.get_roles(frappe.session.user))
-    is_supervisor = frappe.session.user == "Administrator" or bool(
-        roles & {"Supervisor", "Director", "Administrator", "System Manager"}
-    )
+    is_supervisor = frappe.session.user == "Administrator" or bool(roles & SUPERVISOR_ROLES)
     if not is_supervisor:
         emp_name = frappe.db.get_value("WF Employee", {"user": frappe.session.user}, "name")
         if not emp_name or doc.assigned_employee != emp_name:
             frappe.throw("You can only report issues on assets currently assigned to you.", frappe.PermissionError)
+        if action_type not in ("Maintenance Start", "Reported Damaged", "Reported Lost"):
+            frappe.throw("Only supervisors can complete maintenance or move assets.", frappe.PermissionError)
 
     valid_actions = {
         "Maintenance Start",
@@ -426,6 +430,11 @@ def get_asset_history(asset):
         frappe.throw("Asset not found.", frappe.DoesNotExistError)
 
     doc = frappe.get_doc("WF Asset", asset)
+    roles = set(frappe.get_roles(frappe.session.user))
+    if frappe.session.user != "Administrator" and not (roles & SUPERVISOR_ROLES):
+        emp_name = frappe.db.get_value("WF Employee", {"user": frappe.session.user}, "name")
+        if not emp_name or doc.assigned_employee != emp_name:
+            frappe.throw("You can only see the history of assets assigned to you.", frappe.PermissionError)
     history = frappe.get_all(
         "WF Asset Movement",
         filters={"asset": asset},

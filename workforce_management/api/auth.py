@@ -1,12 +1,14 @@
-import re
 import secrets
 import frappe
-from workforce_management.auth import wf_login, wf_logout, wf_verify_otp
+from frappe.rate_limiter import rate_limit
+from workforce_management.auth import (
+    _find_employee_by_mobile,
+    _normalize_mobile,
+    wf_login,
+    wf_logout,
+    wf_verify_otp,
+)
 from workforce_management.api.master_data import get_current_user_context, _require_authenticated
-
-
-def _normalize_mobile(mobile_number):
-    return re.sub(r"[\s\-()]+", "", str(mobile_number or "").strip())
 
 
 def _mask_mobile(mobile):
@@ -15,38 +17,13 @@ def _mask_mobile(mobile):
     return "*" * (len(mobile) - 4) + mobile[-4:]
 
 
-def _find_employee_by_mobile(mobile_number):
-    normalized = _normalize_mobile(mobile_number)
-    if not normalized:
-        return None
-
-    emp = frappe.db.get_value(
-        "WF Employee",
-        {"mobile_number": normalized},
-        ["name", "employee_code", "full_name", "mobile_number", "email", "user", "status", "system_role"],
-        as_dict=True,
-    )
-    if emp:
-        return emp
-
-    candidates = frappe.get_all(
-        "WF Employee",
-        fields=["name", "employee_code", "full_name", "mobile_number", "email", "user", "status", "system_role"],
-    )
-    norm_last10 = re.sub(r"\D", "", normalized)[-10:]
-    for c in candidates:
-        c_norm = _normalize_mobile(c.mobile_number)
-        if c_norm == normalized or (norm_last10 and re.sub(r"\D", "", c_norm)[-10:] == norm_last10):
-            return c
-    return None
-
-
 @frappe.whitelist(allow_guest=True)
 def login_with_email(email, password):
     return wf_login(usr=email, pwd=password)
 
 
 @frappe.whitelist(allow_guest=True)
+@rate_limit(key="mobile_number", limit=20, seconds=10 * 60)
 def request_mobile_otp(mobile_number):
     mobile = _normalize_mobile(mobile_number)
     if not mobile or len(mobile) < 7:
@@ -65,9 +42,6 @@ def request_mobile_otp(mobile_number):
         {"otp": otp, "employee": emp.name, "mobile": mobile, "attempts": 0},
         expires_in_sec=300,
     )
-
-    print(f"[Workforce OTP] {emp.employee_code} ({mobile}) -> {otp}")
-    frappe.logger("workforce_management").info(f"Dev OTP for {emp.employee_code} ({mobile}): {otp}")
 
     return {
         "sent": True,

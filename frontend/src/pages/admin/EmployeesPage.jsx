@@ -233,7 +233,7 @@ export function EmployeesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Employees & Onboarding</h1>
+          <h1 className="page-title">Employees & Onboarding</h1>
           <p className="text-sm text-slate-500">
             Manage field employees, roles, Regular/Contract classification, pay rates, and assigned sites.
           </p>

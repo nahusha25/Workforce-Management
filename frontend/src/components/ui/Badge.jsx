@@ -21,7 +21,7 @@ export function Badge({ tone = 'slate', dot = false, className, children }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border whitespace-nowrap',
+        'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap w-fit',
         toneMap[tone] || toneMap.slate,
         className
       )}
@@ -65,6 +65,11 @@ const statusToneMap = {
   'Work Consumption': 'amber',
   Adjustment: 'slate',
   'Return to Store': 'indigo',
+  'Return to Client': 'indigo',
+  Submitted: 'indigo',
+  Resubmitted: 'indigo',
+  'Day Verified': 'emerald',
+  Overdue: 'rose',
 };
 
 export function StatusBadge({ status, className }) {

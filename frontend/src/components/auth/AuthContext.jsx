@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import { callMethod, getAuthToken, setAuthToken, clearAuthToken } from '@/lib/api';
+import {
+  SESSION_EXPIRED_EVENT,
+  callMethod,
+  clearAuthToken,
+  getAuthToken,
+  setAuthToken,
+} from '@/lib/api';
 
 const AuthContext = createContext(null);
 
@@ -19,6 +25,7 @@ export function getDefaultRoute(role) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState('');
 
   const fetchUser = useCallback(async () => {
     const token = getAuthToken();
@@ -27,18 +34,19 @@ export function AuthProvider({ children }) {
       setLoading(false);
       return;
     }
-    setLoading(true);
     try {
       const data = await callMethod('workforce_management.auth.wf_me');
+      setConnectionError('');
       if (data?.authenticated && data.user && data.user !== 'Guest') {
         setUser(data);
       } else {
         clearAuthToken();
         setUser(null);
       }
-    } catch {
-      clearAuthToken();
-      setUser(null);
+    } catch (err) {
+      // Only a rejected session signs the user out. Losing signal on site must not.
+      if (err.status === 401) setUser(null);
+      else setConnectionError(err.message);
     } finally {
       setLoading(false);
     }
@@ -47,6 +55,12 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     fetchUser();
   }, [fetchUser]);
+
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   const loginWithEmail = async (email, password) => {
     const data = await callMethod('workforce_management.auth.wf_login', {
@@ -95,6 +109,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
+        connectionError,
         login: loginWithEmail,
         loginWithEmail,
         requestMobileOtp,

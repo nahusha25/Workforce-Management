@@ -168,7 +168,7 @@ export function SubcontractorsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Subcontractors</h1>
+          <h1 className="page-title">Subcontractors</h1>
           <p className="text-sm text-slate-500">
             Manage manpower vendor companies, GSTIN, payout bank/UPI details, and linked contract workers.
           </p>

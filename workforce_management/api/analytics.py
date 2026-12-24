@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import add_days, flt, getdate, nowdate
+from frappe.utils import add_days, flt, fmt_money, getdate, nowdate
 from workforce_management.api.master_data import _require_authenticated
 from workforce_management.api.payroll import _require_finance_access
 
@@ -160,7 +160,7 @@ def global_search(query=""):
                     "id": a["name"],
                     "title": a["asset_name"],
                     "subtitle": f"{a['asset_code']} · {a['current_status']}",
-                    "route": "/assets",
+                    "route": "/tools",
                 }
             )
 
@@ -252,7 +252,7 @@ def global_search(query=""):
                         "id": a["name"],
                         "title": a["asset_name"],
                         "subtitle": f"{a['asset_code']} · {a['current_status']}",
-                        "route": "/assets",
+                        "route": "/tools",
                     }
                 )
 
@@ -290,6 +290,8 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
     today = nowdate()
     end_date = end_date or today
     start_date = start_date or add_days(end_date, -29)
+    if getdate(start_date) > getdate(end_date):
+        frappe.throw("Start date cannot be after end date.")
 
     site_filter_list = None
     if project_site:
@@ -342,7 +344,7 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             FROM `tabWF Work Activity Line` wal
             INNER JOIN `tabWF Daily Work Log` dwl ON dwl.name = wal.daily_work_log
             INNER JOIN `tabWF Activity` act ON act.name = wal.activity
-            WHERE dwl.status = 'Approved'
+            WHERE dwl.status IN ('Approved', 'Rejected')
               AND dwl.day_verified = 1
               AND wal.review_status = 'Approved'
               AND dwl.work_date BETWEEN %(start_date)s AND %(end_date)s
@@ -405,7 +407,7 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
                 FROM `tabWF Work Activity Line` wal
                 INNER JOIN `tabWF Daily Work Log` dwl ON dwl.name = wal.daily_work_log
                 INNER JOIN `tabWF Activity` act ON act.name = wal.activity
-                WHERE dwl.status = 'Approved'
+                WHERE dwl.status IN ('Approved', 'Rejected')
                   AND dwl.day_verified = 1
                   AND wal.review_status = 'Approved'
                   AND IFNULL(wal.billed_invoice, '') = ''
@@ -475,7 +477,7 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             FROM `tabWF Work Activity Line` wal
             INNER JOIN `tabWF Daily Work Log` dwl ON dwl.name = wal.daily_work_log
             INNER JOIN `tabWF Activity` act ON act.name = wal.activity
-            WHERE dwl.status = 'Approved' AND dwl.day_verified = 1 AND wal.review_status = 'Approved'
+            WHERE dwl.status IN ('Approved', 'Rejected') AND dwl.day_verified = 1 AND wal.review_status = 'Approved'
               AND dwl.work_date BETWEEN %(trend_start)s AND %(end_date)s
               {site_cond_dwl}
             GROUP BY dwl.work_date
@@ -537,7 +539,7 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             SELECT wal.work_order, IFNULL(SUM(wal.total_quantity), 0) AS completed_qty
             FROM `tabWF Work Activity Line` wal
             INNER JOIN `tabWF Daily Work Log` dwl ON dwl.name = wal.daily_work_log
-            WHERE dwl.status = 'Approved' AND wal.review_status = 'Approved'
+            WHERE dwl.status IN ('Approved', 'Rejected') AND wal.review_status = 'Approved'
               AND wal.work_order IN %s
             GROUP BY wal.work_order
             """,
@@ -579,7 +581,7 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             FROM `tabWF Work Activity Line` wal
             INNER JOIN `tabWF Daily Work Log` dwl ON dwl.name = wal.daily_work_log
             INNER JOIN `tabWF Activity` act ON act.name = wal.activity
-            WHERE dwl.status = 'Approved' AND dwl.day_verified = 1 AND wal.review_status = 'Approved'
+            WHERE dwl.status IN ('Approved', 'Rejected') AND dwl.day_verified = 1 AND wal.review_status = 'Approved'
               AND dwl.work_date BETWEEN %(start_date)s AND %(end_date)s
             GROUP BY dwl.site
             """,
@@ -642,8 +644,8 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             {
                 "type": "verification",
                 "severity": "amber",
-                "title": f"{pending_verifications} Pending Day Verifications",
-                "description": "Field logs awaiting supervisor review",
+                "title": f"{pending_verifications} work {'log' if pending_verifications == 1 else 'logs'} to verify",
+                "description": "Waiting for a supervisor to review",
                 "route": "/supervisor/verification",
             }
         )
@@ -652,8 +654,8 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             {
                 "type": "low_stock",
                 "severity": "rose",
-                "title": f"{low_stock_alerts} Low Stock Alerts",
-                "description": "Site materials below reorder threshold",
+                "title": f"{low_stock_alerts} {'material' if low_stock_alerts == 1 else 'materials'} low on stock",
+                "description": "Below the reorder level at a site",
                 "route": "/inventory",
             }
         )
@@ -662,9 +664,9 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             {
                 "type": "assets",
                 "severity": "rose",
-                "title": f"{asset_counts['maintenance_or_damaged']} Tools Damaged / Maintenance",
-                "description": "Assets requiring repair or inspection",
-                "route": "/assets",
+                "title": f"{asset_counts['maintenance_or_damaged']} {'tool' if asset_counts['maintenance_or_damaged'] == 1 else 'tools'} out of service",
+                "description": "Damaged, lost or in maintenance",
+                "route": "/tools",
             }
         )
     if unbilled_verified_work > 0:
@@ -672,8 +674,8 @@ def get_executive_dashboard(start_date=None, end_date=None, project=None, projec
             {
                 "type": "billing",
                 "severity": "indigo",
-                "title": f"₹{unbilled_verified_work:,.0f} Unbilled Verified Work",
-                "description": "Approved measurements ready for invoicing",
+                "title": f"{fmt_money(unbilled_verified_work, precision=0, currency='INR')} ready to invoice",
+                "description": "Verified work not billed yet",
                 "route": "/billing",
             }
         )

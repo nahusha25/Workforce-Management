@@ -183,7 +183,7 @@ export function WorkOrdersPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Work Orders</h1>
+          <h1 className="page-title">Work Orders</h1>
           <p className="text-sm text-slate-500">Create site work orders with billing basis and target quantities.</p>
         </div>
         <Button onClick={openNew}>

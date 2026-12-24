@@ -1,11 +1,568 @@
 {
+  "_Badge-JLczO1nr.js": {
+    "file": "assets/Badge-JLczO1nr.js",
+    "name": "Badge",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_DataTable-CIqLP0Fu.js": {
+    "file": "assets/DataTable-CIqLP0Fu.js",
+    "name": "DataTable",
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "_EmptyState-COl8VWFa.js": {
+    "file": "assets/EmptyState-COl8VWFa.js",
+    "name": "EmptyState",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_Lightbox-T_iTfSSN.js": {
+    "file": "assets/Lightbox-T_iTfSSN.js",
+    "name": "Lightbox",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_Modal-D7yGZSgT.js": {
+    "file": "assets/Modal-D7yGZSgT.js",
+    "name": "Modal",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_SlideOverDrawer-DMoSAUMX.js": {
+    "file": "assets/SlideOverDrawer-DMoSAUMX.js",
+    "name": "SlideOverDrawer",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_StatCard-D7UXRkO_.js": {
+    "file": "assets/StatCard-D7UXRkO_.js",
+    "name": "StatCard",
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js"
+    ]
+  },
+  "_camera-C21sEIAS.js": {
+    "file": "assets/camera-C21sEIAS.js",
+    "name": "camera",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_chevron-up-CfvRPp6T.js": {
+    "file": "assets/chevron-up-CfvRPp6T.js",
+    "name": "chevron-up",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_circle-check-CTPlCCO9.js": {
+    "file": "assets/circle-check-CTPlCCO9.js",
+    "name": "circle-check",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_circle-x-C944kuz3.js": {
+    "file": "assets/circle-x-C944kuz3.js",
+    "name": "circle-x",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_geolocation-BGFZv_MM.js": {
+    "file": "assets/geolocation-BGFZv_MM.js",
+    "name": "geolocation"
+  },
+  "_image-39pNNRMp.js": {
+    "file": "assets/image-39pNNRMp.js",
+    "name": "image"
+  },
+  "_image-vJldbsgU.js": {
+    "file": "assets/image-vJldbsgU.js",
+    "name": "image",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_indian-rupee-bge1Mrlp.js": {
+    "file": "assets/indian-rupee-bge1Mrlp.js",
+    "name": "indian-rupee",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_pencil-HByZltNC.js": {
+    "file": "assets/pencil-HByZltNC.js",
+    "name": "pencil",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_plus-Cmf1b_G_.js": {
+    "file": "assets/plus-Cmf1b_G_.js",
+    "name": "plus",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_printer-DnxPaIFY.js": {
+    "file": "assets/printer-DnxPaIFY.js",
+    "name": "printer",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_rotate-ccw-clock-C-dOow7b.js": {
+    "file": "assets/rotate-ccw-clock-C-dOow7b.js",
+    "name": "rotate-ccw-clock",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_send-kyWS18-W.js": {
+    "file": "assets/send-kyWS18-W.js",
+    "name": "send",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_trash-1JuuUCcj.js": {
+    "file": "assets/trash-1JuuUCcj.js",
+    "name": "trash",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_trending-up-B1arbzzy.js": {
+    "file": "assets/trending-up-B1arbzzy.js",
+    "name": "trending-up",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_triangle-exclamation-point-D2DwPE_v.js": {
+    "file": "assets/triangle-exclamation-point-D2DwPE_v.js",
+    "name": "triangle-exclamation-point",
+    "imports": [
+      "index.html"
+    ]
+  },
+  "_user-check-DMtW0Tr9.js": {
+    "file": "assets/user-check-DMtW0Tr9.js",
+    "name": "user-check",
+    "imports": [
+      "index.html"
+    ]
+  },
   "index.html": {
-    "file": "assets/index-D3VBVBhP.js",
+    "file": "assets/index-BFqObnXx.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
+    "dynamicImports": [
+      "src/pages/ProfilePage.jsx",
+      "src/pages/field/FieldAttendancePage.jsx",
+      "src/pages/field/FieldWorkLogPage.jsx",
+      "src/pages/field/FieldAssetsPage.jsx",
+      "src/pages/field/FieldPayslipsPage.jsx",
+      "src/pages/supervisor/SupervisorAttendancePage.jsx",
+      "src/pages/supervisor/SupervisorVerificationQueuePage.jsx",
+      "src/pages/supervisor/EmployeeDayReviewPage.jsx",
+      "src/pages/inventory/InventoryPage.jsx",
+      "src/pages/assets/AssetsPage.jsx",
+      "src/pages/finance/PayrollPage.jsx",
+      "src/pages/finance/BillingPage.jsx",
+      "src/pages/admin/AdminOverviewPage.jsx",
+      "src/pages/admin/ClientsPage.jsx",
+      "src/pages/admin/ProjectsPage.jsx",
+      "src/pages/admin/SitesPage.jsx",
+      "src/pages/admin/ActivitiesPage.jsx",
+      "src/pages/admin/WorkOrdersPage.jsx",
+      "src/pages/admin/MaterialsPage.jsx",
+      "src/pages/admin/EmployeesPage.jsx",
+      "src/pages/admin/SubcontractorsPage.jsx"
+    ],
     "css": [
-      "assets/index-CQ_FmewB.css"
+      "assets/index-BQB0aLx4.css"
+    ],
+    "assets": [
+      "assets/archivo-vietnamese-wdth-normal-rJmnGBSt.woff2",
+      "assets/archivo-latin-ext-wdth-normal-7khWdh9v.woff2",
+      "assets/archivo-latin-wdth-normal-DY7AcnAa.woff2"
+    ]
+  },
+  "node_modules/@fontsource-variable/archivo/files/archivo-latin-ext-wdth-normal.woff2": {
+    "file": "assets/archivo-latin-ext-wdth-normal-7khWdh9v.woff2",
+    "src": "node_modules/@fontsource-variable/archivo/files/archivo-latin-ext-wdth-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2": {
+    "file": "assets/archivo-latin-wdth-normal-DY7AcnAa.woff2",
+    "src": "node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/archivo/files/archivo-vietnamese-wdth-normal.woff2": {
+    "file": "assets/archivo-vietnamese-wdth-normal-rJmnGBSt.woff2",
+    "src": "node_modules/@fontsource-variable/archivo/files/archivo-vietnamese-wdth-normal.woff2"
+  },
+  "src/pages/ProfilePage.jsx": {
+    "file": "assets/ProfilePage-BgYl6EhV.js",
+    "name": "ProfilePage",
+    "src": "src/pages/ProfilePage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js",
+      "_user-check-DMtW0Tr9.js"
+    ]
+  },
+  "src/pages/admin/ActivitiesPage.jsx": {
+    "file": "assets/ActivitiesPage-BuIkgdzU.js",
+    "name": "ActivitiesPage",
+    "src": "src/pages/admin/ActivitiesPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/admin/AdminOverviewPage.jsx": {
+    "file": "assets/AdminOverviewPage-DNhWLelh.js",
+    "name": "AdminOverviewPage",
+    "src": "src/pages/admin/AdminOverviewPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_StatCard-D7UXRkO_.js",
+      "_circle-check-CTPlCCO9.js",
+      "_triangle-exclamation-point-D2DwPE_v.js",
+      "_indian-rupee-bge1Mrlp.js",
+      "_trending-up-B1arbzzy.js"
+    ]
+  },
+  "src/pages/admin/ClientsPage.jsx": {
+    "file": "assets/ClientsPage-xKdBRhbf.js",
+    "name": "ClientsPage",
+    "src": "src/pages/admin/ClientsPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/admin/EmployeesPage.jsx": {
+    "file": "assets/EmployeesPage-B27Ih5G-.js",
+    "name": "EmployeesPage",
+    "src": "src/pages/admin/EmployeesPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/admin/MaterialsPage.jsx": {
+    "file": "assets/MaterialsPage-BOvKHobk.js",
+    "name": "MaterialsPage",
+    "src": "src/pages/admin/MaterialsPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/admin/ProjectsPage.jsx": {
+    "file": "assets/ProjectsPage-BdzKkvws.js",
+    "name": "ProjectsPage",
+    "src": "src/pages/admin/ProjectsPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/admin/SitesPage.jsx": {
+    "file": "assets/SitesPage-CAHutsAv.js",
+    "name": "SitesPage",
+    "src": "src/pages/admin/SitesPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_geolocation-BGFZv_MM.js",
+      "_triangle-exclamation-point-D2DwPE_v.js",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/admin/SubcontractorsPage.jsx": {
+    "file": "assets/SubcontractorsPage-BXz61JEv.js",
+    "name": "SubcontractorsPage",
+    "src": "src/pages/admin/SubcontractorsPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/admin/WorkOrdersPage.jsx": {
+    "file": "assets/WorkOrdersPage-CTL-S72a.js",
+    "name": "WorkOrdersPage",
+    "src": "src/pages/admin/WorkOrdersPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_plus-Cmf1b_G_.js",
+      "_pencil-HByZltNC.js",
+      "_trash-1JuuUCcj.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/assets/AssetsPage.jsx": {
+    "file": "assets/AssetsPage-BJi90YoY.js",
+    "name": "AssetsPage",
+    "src": "src/pages/assets/AssetsPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_image-39pNNRMp.js",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_StatCard-D7UXRkO_.js",
+      "_plus-Cmf1b_G_.js",
+      "_circle-check-CTPlCCO9.js",
+      "_user-check-DMtW0Tr9.js",
+      "_rotate-ccw-clock-C-dOow7b.js",
+      "_pencil-HByZltNC.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/field/FieldAssetsPage.jsx": {
+    "file": "assets/FieldAssetsPage-D66uaAcF.js",
+    "name": "FieldAssetsPage",
+    "src": "src/pages/field/FieldAssetsPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_image-39pNNRMp.js",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_triangle-exclamation-point-D2DwPE_v.js"
+    ]
+  },
+  "src/pages/field/FieldAttendancePage.jsx": {
+    "file": "assets/FieldAttendancePage-CW8F4RoJ.js",
+    "name": "FieldAttendancePage",
+    "src": "src/pages/field/FieldAttendancePage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_image-39pNNRMp.js",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js",
+      "_Modal-D7yGZSgT.js",
+      "_geolocation-BGFZv_MM.js",
+      "_camera-C21sEIAS.js",
+      "_triangle-exclamation-point-D2DwPE_v.js"
+    ]
+  },
+  "src/pages/field/FieldPayslipsPage.jsx": {
+    "file": "assets/FieldPayslipsPage-CV5QQNJS.js",
+    "name": "FieldPayslipsPage",
+    "src": "src/pages/field/FieldPayslipsPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js",
+      "_chevron-up-CfvRPp6T.js"
+    ]
+  },
+  "src/pages/field/FieldWorkLogPage.jsx": {
+    "file": "assets/FieldWorkLogPage-CqaR2LpP.js",
+    "name": "FieldWorkLogPage",
+    "src": "src/pages/field/FieldWorkLogPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_image-39pNNRMp.js",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js",
+      "_Lightbox-T_iTfSSN.js",
+      "_triangle-exclamation-point-D2DwPE_v.js",
+      "_plus-Cmf1b_G_.js",
+      "_trash-1JuuUCcj.js",
+      "_send-kyWS18-W.js",
+      "_circle-check-CTPlCCO9.js",
+      "_image-vJldbsgU.js",
+      "_camera-C21sEIAS.js"
+    ]
+  },
+  "src/pages/finance/BillingPage.jsx": {
+    "file": "assets/BillingPage-BYv7bmwl.js",
+    "name": "BillingPage",
+    "src": "src/pages/finance/BillingPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_Modal-D7yGZSgT.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_StatCard-D7UXRkO_.js",
+      "_plus-Cmf1b_G_.js",
+      "_circle-check-CTPlCCO9.js",
+      "_indian-rupee-bge1Mrlp.js",
+      "_printer-DnxPaIFY.js",
+      "_circle-x-C944kuz3.js",
+      "_send-kyWS18-W.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/finance/PayrollPage.jsx": {
+    "file": "assets/PayrollPage-CYGaTPi2.js",
+    "name": "PayrollPage",
+    "src": "src/pages/finance/PayrollPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js",
+      "_Modal-D7yGZSgT.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_StatCard-D7UXRkO_.js",
+      "_plus-Cmf1b_G_.js",
+      "_indian-rupee-bge1Mrlp.js",
+      "_printer-DnxPaIFY.js",
+      "_chevron-up-CfvRPp6T.js",
+      "_trash-1JuuUCcj.js",
+      "_circle-check-CTPlCCO9.js"
+    ]
+  },
+  "src/pages/inventory/InventoryPage.jsx": {
+    "file": "assets/InventoryPage-BrIE-ZbO.js",
+    "name": "InventoryPage",
+    "src": "src/pages/inventory/InventoryPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_image-39pNNRMp.js",
+      "_Badge-JLczO1nr.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_StatCard-D7UXRkO_.js",
+      "_triangle-exclamation-point-D2DwPE_v.js",
+      "_trending-up-B1arbzzy.js",
+      "_indian-rupee-bge1Mrlp.js",
+      "_rotate-ccw-clock-C-dOow7b.js",
+      "_image-vJldbsgU.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/supervisor/EmployeeDayReviewPage.jsx": {
+    "file": "assets/EmployeeDayReviewPage-27_hNFSI.js",
+    "name": "EmployeeDayReviewPage",
+    "src": "src/pages/supervisor/EmployeeDayReviewPage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_EmptyState-COl8VWFa.js",
+      "_Lightbox-T_iTfSSN.js",
+      "_Modal-D7yGZSgT.js",
+      "_circle-check-CTPlCCO9.js",
+      "_circle-x-C944kuz3.js",
+      "_image-vJldbsgU.js",
+      "_rotate-ccw-clock-C-dOow7b.js"
+    ]
+  },
+  "src/pages/supervisor/SupervisorAttendancePage.jsx": {
+    "file": "assets/SupervisorAttendancePage-D4NG8-eG.js",
+    "name": "SupervisorAttendancePage",
+    "src": "src/pages/supervisor/SupervisorAttendancePage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_Lightbox-T_iTfSSN.js",
+      "_SlideOverDrawer-DMoSAUMX.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_StatCard-D7UXRkO_.js",
+      "_triangle-exclamation-point-D2DwPE_v.js",
+      "_circle-check-CTPlCCO9.js",
+      "_image-vJldbsgU.js",
+      "_EmptyState-COl8VWFa.js"
+    ]
+  },
+  "src/pages/supervisor/SupervisorVerificationQueuePage.jsx": {
+    "file": "assets/SupervisorVerificationQueuePage-Dd_cFCuN.js",
+    "name": "SupervisorVerificationQueuePage",
+    "src": "src/pages/supervisor/SupervisorVerificationQueuePage.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html",
+      "_Badge-JLczO1nr.js",
+      "_DataTable-CIqLP0Fu.js",
+      "_StatCard-D7UXRkO_.js",
+      "_triangle-exclamation-point-D2DwPE_v.js",
+      "_camera-C21sEIAS.js",
+      "_indian-rupee-bge1Mrlp.js",
+      "_EmptyState-COl8VWFa.js"
     ]
   }
 }

@@ -1,7 +1,7 @@
 import frappe
 from frappe.utils import now_datetime, nowdate
 from workforce_management.api.attendance import _require_supervisor_or_above
-from workforce_management.api.master_data import _parse_payload, _require_authenticated
+from workforce_management.api.master_data import _parse_payload
 from workforce_management.api.work_log import _save_image_file
 
 
@@ -33,7 +33,7 @@ def _get_or_create_site_stock(site, material, stock_ownership="Company Owned", r
         "name",
     )
     if name:
-        doc = frappe.get_doc("WF Site Stock", name)
+        doc = frappe.get_doc("WF Site Stock", name, for_update=True)
         if reorder_level is not None and reorder_level != "":
             doc.reorder_level = float(reorder_level)
         if ownership == "Client Supplied" and client and not doc.client:
@@ -107,6 +107,91 @@ def _create_movement(
             mov.challan_or_bill_photo = saved_url
 
     return mov
+
+
+def _is_consumption_posted(material_entry):
+    """True while the entry's stock deduction stands, i.e. it was not reversed afterwards."""
+    ref = {"reference_material_entry": material_entry}
+    consumed = frappe.db.count("WF Material Movement", {**ref, "movement_type": "Work Consumption"})
+    reversed_count = frappe.db.count("WF Material Movement", {**ref, "movement_type": "Adjustment"})
+    return consumed > reversed_count
+
+
+def post_work_consumption(entry, log_doc):
+    """Deduct an approved Site Stock entry from site stock. Safe to call twice."""
+    if _is_consumption_posted(entry.name):
+        return
+
+    qty = float(entry.quantity or 0)
+    ownership = _normalize_ownership(entry.stock_ownership)
+    stock_doc = _get_or_create_site_stock(log_doc.site, entry.material, stock_ownership=ownership)
+    before_qty = float(stock_doc.current_qty or 0)
+    if before_qty < qty:
+        frappe.throw(
+            f"Insufficient {ownership.lower()} stock for {entry.material_name or entry.material} at "
+            f"{log_doc.site_name or log_doc.site}: available {before_qty}, required {qty}."
+        )
+    if stock_doc.is_new():
+        return
+
+    stock_doc.current_qty = round(before_qty - qty, 3)
+    stock_doc.last_updated = now_datetime()
+    stock_doc.save(ignore_permissions=True)
+    _create_movement(
+        movement_type="Work Consumption",
+        material=entry.material,
+        quantity=qty,
+        from_site=log_doc.site,
+        before_qty=before_qty,
+        after_qty=stock_doc.current_qty,
+        unit_cost=float(entry.unit_cost or 0),
+        reference_log=log_doc.name,
+        reference_material_entry=entry.name,
+        remarks=f"Auto-deducted on approval of {entry.name}",
+        stock_ownership=ownership,
+        client=stock_doc.client,
+    )
+
+
+def reverse_work_consumption(entry, log_doc):
+    """Put stock back when an approved Site Stock entry is later rejected or sent back."""
+    if not _is_consumption_posted(entry.name):
+        return
+    posted = frappe.get_all(
+        "WF Material Movement",
+        filters={"reference_material_entry": entry.name, "movement_type": "Work Consumption"},
+        fields=["before_qty", "after_qty"],
+        order_by="creation desc",
+        limit=1,
+    )[0]
+    if float(posted.before_qty or 0) == float(posted.after_qty or 0):
+        # Older entries could be approved at a site with no stock record; nothing was deducted.
+        return
+
+    qty = float(entry.quantity or 0)
+    ownership = _normalize_ownership(entry.stock_ownership)
+    stock_doc = _get_or_create_site_stock(log_doc.site, entry.material, stock_ownership=ownership)
+    before_qty = float(stock_doc.current_qty or 0)
+    stock_doc.current_qty = round(before_qty + qty, 3)
+    stock_doc.last_updated = now_datetime()
+    if stock_doc.is_new():
+        stock_doc.insert(ignore_permissions=True)
+    else:
+        stock_doc.save(ignore_permissions=True)
+    _create_movement(
+        movement_type="Adjustment",
+        material=entry.material,
+        quantity=qty,
+        to_site=log_doc.site,
+        before_qty=before_qty,
+        after_qty=stock_doc.current_qty,
+        unit_cost=float(entry.unit_cost or 0),
+        reference_log=log_doc.name,
+        reference_material_entry=entry.name,
+        remarks=f"Returned to stock: approval of {entry.name} was withdrawn",
+        stock_ownership=ownership,
+        client=stock_doc.client,
+    )
 
 
 @frappe.whitelist()
@@ -222,7 +307,7 @@ def get_inventory_dashboard(site=None, search=None, low_stock_only=False, stock_
 
 @frappe.whitelist()
 def get_stock_movements(site=None, material=None, movement_type=None, stock_ownership=None, limit=100):
-    _require_authenticated()
+    _require_supervisor_or_above()
     filters = {}
     if material:
         filters["material"] = material
@@ -401,7 +486,7 @@ def transfer_site_stock(
     if not src_name:
         frappe.throw("No stock record found at the source site for this material.")
 
-    src_doc = frappe.get_doc("WF Site Stock", src_name)
+    src_doc = frappe.get_doc("WF Site Stock", src_name, for_update=True)
     src_before = float(src_doc.current_qty or 0)
     if src_before < quantity:
         frappe.throw(
@@ -473,7 +558,7 @@ def return_client_stock(
     if not stock_name:
         frappe.throw("No client-supplied stock record found at this site for the selected material.")
 
-    stock_doc = frappe.get_doc("WF Site Stock", stock_name)
+    stock_doc = frappe.get_doc("WF Site Stock", stock_name, for_update=True)
     before_qty = float(stock_doc.current_qty or 0)
     if before_qty < quantity:
         frappe.throw(

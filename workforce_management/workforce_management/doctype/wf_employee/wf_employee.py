@@ -1,3 +1,4 @@
+import re
 import frappe
 from frappe.model.document import Document
 
@@ -11,6 +12,28 @@ def _target_frappe_role(system_role):
 
 
 class WFEmployee(Document):
+    def validate(self):
+        self._validate_unique_mobile()
+
+    def _validate_unique_mobile(self):
+        """OTP login finds employees by the last 10 digits, so two people can't share them."""
+        previous = self.get_doc_before_save()
+        if previous and previous.mobile_number == self.mobile_number:
+            return
+        digits = re.sub(r"\D", "", self.mobile_number or "")[-10:]
+        if not digits:
+            return
+        for other in frappe.get_all(
+            "WF Employee",
+            filters={"name": ["!=", self.name or ""]},
+            fields=["full_name", "employee_code", "mobile_number"],
+        ):
+            if re.sub(r"\D", "", other.mobile_number or "")[-10:] == digits:
+                frappe.throw(
+                    f"Mobile number {self.mobile_number} already belongs to "
+                    f"{other.full_name} ({other.employee_code})."
+                )
+
     def before_save(self):
         if self.classification != "Contract":
             self.subcontractor = None

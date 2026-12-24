@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Hammer, MapPin, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { readImage } from '@/lib/image';
 import {
   Badge,
   Button,
@@ -13,15 +14,6 @@ import {
   StatusBadge,
   Textarea,
 } from '@/components/ui';
-
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 export function FieldAssetsPage() {
   const [loading, setLoading] = useState(true);
@@ -86,7 +78,7 @@ export function FieldAssetsPage() {
   return (
     <div className="space-y-5 max-w-3xl mx-auto">
       <div>
-        <h1 className="text-xl font-bold text-slate-900 tracking-tight">My Assigned Tools & Assets</h1>
+        <h1 className="page-title">My Assigned Tools & Assets</h1>
         <p className="text-sm text-slate-500 mt-0.5">
           Tools and equipment currently in your custody. Report damage or maintenance needs immediately.
         </p>
@@ -184,7 +176,7 @@ export function FieldAssetsPage() {
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
-                  const dataUrl = await readFileAsDataUrl(file);
+                  const dataUrl = await readImage(file);
                   setPhoto(dataUrl);
                 }
               }}

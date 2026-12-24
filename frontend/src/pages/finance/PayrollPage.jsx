@@ -14,10 +14,11 @@ import {
   ChevronUp,
   Printer,
   X,
+  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { cn, formatINR } from '@/lib/utils';
+import { cn, formatINR, localDate } from '@/lib/utils';
 import {
   Badge,
   Button,
@@ -33,6 +34,7 @@ import {
   StatCard,
   StatusBadge,
   Textarea,
+  ConfirmDialog,
 } from '@/components/ui';
 
 export function PayrollPage() {
@@ -56,9 +58,9 @@ export function PayrollPage() {
   const [periodStart, setPeriodStart] = useState(() => {
     const d = new Date();
     d.setDate(1);
-    return d.toISOString().slice(0, 10);
+    return localDate(d);
   });
-  const [periodEnd, setPeriodEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [periodEnd, setPeriodEnd] = useState(() => localDate());
   const [projectSite, setProjectSite] = useState('');
   const [notes, setNotes] = useState('');
   const [previewData, setPreviewData] = useState(null);
@@ -69,6 +71,7 @@ export function PayrollPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailData, setDetailData] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [confirming, setConfirming] = useState(null); // 'discard' | 'paid'
 
   // Inline Adjustment
   const [editingPayslip, setEditingPayslip] = useState(null);
@@ -79,21 +82,15 @@ export function PayrollPage() {
   const loadRuns = useCallback(async () => {
     setLoading(true);
     try {
-      const [res, siteList] = await Promise.all([
-        callMethod('workforce_management.api.payroll.get_payroll_runs'),
-        sites.length
-          ? Promise.resolve(sites)
-          : callMethod('workforce_management.api.master_data.list_sites'),
-      ]);
+      const res = await callMethod('workforce_management.api.payroll.get_payroll_runs');
       setRuns(res?.runs || []);
       setSummary(res?.summary || {});
-      if (!sites.length && Array.isArray(siteList)) setSites(siteList);
     } catch (err) {
       toast.error(err.message || 'Failed to load payroll runs');
     } finally {
       setLoading(false);
     }
-  }, [sites]);
+  }, []);
 
   const loadSubcontractorPayouts = useCallback(async () => {
     setSubLoading(true);
@@ -110,7 +107,15 @@ export function PayrollPage() {
   useEffect(() => {
     loadRuns();
     loadSubcontractorPayouts();
+    callMethod('workforce_management.api.master_data.list_sites')
+      .then((list) => setSites(list || []))
+      .catch((err) => toast.error(err.message));
   }, [loadRuns, loadSubcontractorPayouts]);
+
+  // A preview only describes the period and site it was made for
+  useEffect(() => {
+    setPreviewData(null);
+  }, [periodStart, periodEnd, projectSite]);
 
   const handleMarkCompanyPaid = async (payout) => {
     const key = `${payout.payroll_run}::${payout.subcontractor}`;
@@ -242,6 +247,29 @@ export function PayrollPage() {
     }
   };
 
+  const handleConfirm = async () => {
+    if (confirming === 'paid') {
+      await handleMarkPaid();
+      setConfirming(null);
+      return;
+    }
+    setActionLoading(true);
+    try {
+      await callMethod('workforce_management.api.payroll.discard_payroll_run', {
+        run_name: detailData.run.name,
+      });
+      toast.success(`Draft ${detailData.run.name} discarded`);
+      setDetailOpen(false);
+      loadRuns();
+      loadSubcontractorPayouts();
+    } catch (err) {
+      toast.error(err.message || 'Could not discard this run');
+    } finally {
+      setActionLoading(false);
+      setConfirming(null);
+    }
+  };
+
   const handleExportCsv = async () => {
     if (!detailData?.run?.name) return;
     try {
@@ -317,11 +345,11 @@ export function PayrollPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Workforce Payroll &amp; Reimbursements
+          <h1 className="page-title">
+            Payroll
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Calculate attendance wages, overtime (&gt;8 hrs @ 1× rate), and approved local purchase reimbursements
+            Wages from attendance, overtime past 8 hours at the normal rate, and approved local purchases
           </p>
         </div>
         <Button
@@ -339,7 +367,7 @@ export function PayrollPage() {
       {loading && runs.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             label="Payroll Runs"
             value={summary.total_runs ?? 0}
@@ -349,21 +377,21 @@ export function PayrollPage() {
           />
           <StatCard
             label="Total Net Payable"
-            value={formatINR(summary.total_net_payable)}
+            value={formatINR(summary.total_net_payable, 0)}
             subtext="Draft & Approved runs"
             icon={IndianRupee}
             tone="amber"
           />
           <StatCard
             label="Pending Reimbursements"
-            value={formatINR(summary.pending_reimbursements)}
+            value={formatINR(summary.pending_reimbursements, 0)}
             subtext="Approved local purchases"
             icon={Receipt}
             tone="rose"
           />
           <StatCard
             label="Total Paid Out"
-            value={formatINR(summary.total_paid_out)}
+            value={formatINR(summary.total_paid_out, 0)}
             subtext="Disbursed payroll runs"
             icon={Banknote}
             tone="emerald"
@@ -522,7 +550,7 @@ export function PayrollPage() {
                       <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
-                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
                               <th className="py-2 px-3">Worker</th>
                               <th className="py-2 px-3">Basis / Rate</th>
                               <th className="py-2 px-3 text-right">Days</th>
@@ -675,7 +703,7 @@ export function PayrollPage() {
               <div className="border border-slate-200 rounded-xl overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
                       <th className="py-2 px-3">Employee</th>
                       <th className="py-2 px-3">Basis</th>
                       <th className="py-2 px-3 text-right">Days</th>
@@ -744,13 +772,18 @@ export function PayrollPage() {
               </Button>
               <div className="flex items-center gap-2">
                 {detailData.run.status === 'Draft' && (
+                  <Button variant="quietDanger" icon={Trash2} onClick={() => setConfirming('discard')}>
+                    Discard draft
+                  </Button>
+                )}
+                {detailData.run.status === 'Draft' && (
                   <Button onClick={handleApproveRun} loading={actionLoading}>
                     <CheckCircle2 className="h-4 w-4" />
                     Approve Run
                   </Button>
                 )}
                 {detailData.run.status === 'Approved' && (
-                  <Button onClick={handleMarkPaid} loading={actionLoading}>
+                  <Button onClick={() => setConfirming('paid')}>
                     <Banknote className="h-4 w-4" />
                     Mark Paid
                   </Button>
@@ -896,13 +929,28 @@ export function PayrollPage() {
         )}
       </SlideOverDrawer>
 
+      <ConfirmDialog
+        open={Boolean(confirming)}
+        onClose={() => setConfirming(null)}
+        onConfirm={handleConfirm}
+        loading={actionLoading}
+        variant={confirming === 'paid' ? 'primary' : 'danger'}
+        title={confirming === 'paid' ? 'Mark this run as paid?' : 'Discard this draft?'}
+        description={
+          confirming === 'paid'
+            ? `${formatINR(detailData?.run?.net_payable)} for ${detailData?.run?.total_employees} employees will be recorded as paid. This cannot be undone.`
+            : 'Its payslips and adjustments are deleted. Attendance and approved purchases become available for a new run.'
+        }
+        confirmLabel={confirming === 'paid' ? 'Mark paid' : 'Discard draft'}
+      />
+
       {/* Print Settlement Statement Modal */}
       {statementPayout && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto print:static print:bg-white print:p-0">
+        <div className="print-sheet fixed inset-0 z-50 bg-ink/50 flex items-center justify-center p-4 overflow-y-auto print:static print:block print:bg-white print:p-0">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full p-6 space-y-5 print:shadow-none print:border-0">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+                <p className="text-xs font-semibold text-indigo-600">
                   Subcontractor Settlement Statement
                 </p>
                 <h2 className="text-lg font-bold text-slate-900 mt-0.5">
@@ -941,7 +989,7 @@ export function PayrollPage() {
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
+                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
                     <th className="py-2 px-3">Worker</th>
                     <th className="py-2 px-3 text-right">Days</th>
                     <th className="py-2 px-3 text-right">Hrs (OT)</th>

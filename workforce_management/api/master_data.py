@@ -54,11 +54,6 @@ def _save_doc(doctype, data, allowed_fields):
             doc.set(field, payload[field])
 
     doc.save()
-    password = (payload.get("password") or "").strip()
-    if password and doc.user and frappe.db.exists("User", doc.user):
-        from frappe.utils.password import update_password
-
-        update_password(doc.user, password)
     frappe.db.commit()
     return doc.as_dict()
 
@@ -108,7 +103,7 @@ def get_current_user_context():
 
 @frappe.whitelist()
 def get_master_data_overview():
-    _require_authenticated()
+    _require_admin_or_director()
     return {
         "clients": frappe.db.count("WF Client"),
         "active_clients": frappe.db.count("WF Client", {"status": "Active"}),
@@ -120,6 +115,7 @@ def get_master_data_overview():
         "work_orders": frappe.db.count("WF Work Order"),
         "open_work_orders": frappe.db.count("WF Work Order", {"status": ["in", ["Open", "In Progress"]]}),
         "materials": frappe.db.count("WF Material"),
+        "subcontractors": frappe.db.count("WF Subcontractor"),
         "employees": frappe.db.count("WF Employee"),
         "active_employees": frappe.db.count("WF Employee", {"status": "Active"}),
     }
@@ -128,7 +124,7 @@ def get_master_data_overview():
 # ---------------- Clients ----------------
 @frappe.whitelist()
 def list_clients():
-    _require_authenticated()
+    _require_admin_or_director()
     return frappe.get_all(
         "WF Client",
         fields=[
@@ -169,7 +165,7 @@ SUBCONTRACTOR_FIELDS = [
 
 @frappe.whitelist()
 def get_subcontractors(status=None):
-    _require_authenticated()
+    _require_admin_or_director()
     filters = {}
     if status:
         filters["status"] = status
@@ -247,7 +243,7 @@ def delete_subcontractor(name):
 # ---------------- Projects ----------------
 @frappe.whitelist()
 def list_projects():
-    _require_authenticated()
+    _require_admin_or_director()
     return frappe.get_all(
         "WF Project",
         fields=["name", "project_name", "client", "status", "start_date", "end_date", "description", "modified"],
@@ -272,7 +268,7 @@ def delete_project(name):
 # ---------------- Project Sites ----------------
 @frappe.whitelist()
 def list_sites():
-    _require_authenticated()
+    _require_admin_or_director()
     return frappe.get_all(
         "WF Project Site",
         fields=[
@@ -299,7 +295,7 @@ def delete_site(name):
 
 @frappe.whitelist()
 def list_supervisor_users():
-    _require_authenticated()
+    _require_admin_or_director()
     emp_users = frappe.get_all(
         "WF Employee",
         filters={"user": ["!=", ""]},
@@ -327,7 +323,7 @@ def list_supervisor_users():
 # ---------------- Activities & Rates ----------------
 @frappe.whitelist()
 def list_activities():
-    _require_authenticated()
+    _require_admin_or_director()
     return frappe.get_all(
         "WF Activity",
         fields=["name", "activity_name", "category", "status", "uom", "standard_rate", "description", "modified"],
@@ -352,7 +348,7 @@ def delete_activity(name):
 # ---------------- Work Orders ----------------
 @frappe.whitelist()
 def list_work_orders():
-    _require_authenticated()
+    _require_admin_or_director()
     return frappe.get_all(
         "WF Work Order",
         fields=[
@@ -384,7 +380,7 @@ def delete_work_order(name):
 # ---------------- Materials Catalogue ----------------
 @frappe.whitelist()
 def list_materials():
-    _require_authenticated()
+    _require_admin_or_director()
     return frappe.get_all(
         "WF Material",
         fields=["name", "material_code", "material_name", "category", "status", "uom", "standard_unit_cost", "modified"],
@@ -409,7 +405,7 @@ def delete_material(name):
 # ---------------- Employees ----------------
 @frappe.whitelist()
 def list_employees():
-    _require_authenticated()
+    _require_admin_or_director()
     employees = frappe.get_all(
         "WF Employee",
         fields=[
@@ -491,6 +487,12 @@ def delete_employee(name):
     linked_user = emp.user
     if linked_user in ("Administrator", "Guest", frappe.session.user):
         frappe.throw("You cannot delete your own employee account or core system accounts.")
+
+    if frappe.db.exists("WF Payslip", {"employee": name, "status": ["in", ["Approved", "Paid"]]}):
+        frappe.throw(
+            f"{emp.full_name} has approved or paid payslips, so the record must be kept. "
+            "Set the employee to Inactive instead."
+        )
 
     if linked_user:
         try:

@@ -32,7 +32,7 @@ export function EmployeeAvatar({ name, role = 'Field Employee', size = 'sm', cla
   return (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded-full font-bold tracking-tight ring-1 ring-inset shrink-0 select-none',
+        'inline-flex items-center justify-center rounded-[35%] font-bold tracking-tight ring-1 ring-inset shrink-0 select-none',
         tone,
         sizeCls,
         className

@@ -2,9 +2,9 @@ import csv
 import io
 import json
 import frappe
-from frappe.utils import flt, getdate, now_datetime, nowdate, time_diff_in_hours
+from frappe.utils import flt, now_datetime, time_diff_in_hours
 from workforce_management.api.attendance import _get_current_employee
-from workforce_management.api.master_data import _parse_payload, _require_authenticated
+from workforce_management.api.master_data import _require_authenticated
 
 FINANCE_ROLES = {"Director", "Administrator", "System Manager"}
 
@@ -76,10 +76,16 @@ def _compute_employee_payroll_rows(period_start, period_end, project_site=None):
         total_hours = 0.0
         overtime_hours = 0.0
 
+        # Add up check-ins per day first: two half-day punches are one working day.
+        hours_by_day = {}
         for att in att_records:
             hours = flt(att.get("total_working_hours"))
             if hours <= 0 and att.get("check_in_time") and att.get("check_out_time"):
                 hours = max(0.0, flt(time_diff_in_hours(att["check_out_time"], att["check_in_time"])))
+            day = str(att["attendance_date"])
+            hours_by_day[day] = hours_by_day.get(day, 0.0) + hours
+
+        for hours in hours_by_day.values():
             if hours >= 4.0:
                 days_worked += 1.0
             elif hours > 0:
@@ -139,16 +145,16 @@ def _compute_employee_payroll_rows(period_start, period_end, project_site=None):
         if pay_basis == "Daily":
             base_pay = days_worked * pay_rate
             hourly_equiv = pay_rate / 8.0
-            overtime_pay = overtime_hours * hourly_equiv * 1.0
+            overtime_pay = overtime_hours * hourly_equiv
         elif pay_basis == "Hourly":
             regular_hours = max(0.0, total_hours - overtime_hours)
             base_pay = regular_hours * pay_rate
-            overtime_pay = overtime_hours * pay_rate * 1.0
+            overtime_pay = overtime_hours * pay_rate
         elif pay_basis == "Monthly":
             daily_equiv = pay_rate / 30.0
             base_pay = days_worked * daily_equiv
             hourly_equiv = daily_equiv / 8.0
-            overtime_pay = overtime_hours * hourly_equiv * 1.0
+            overtime_pay = overtime_hours * hourly_equiv
 
         base_pay = round(base_pay, 2)
         overtime_pay = round(overtime_pay, 2)
@@ -416,11 +422,36 @@ def update_payslip_adjustment(payslip_name, bonus=0, deductions=0, remarks=""):
     ps.bonus = max(0.0, flt(bonus))
     ps.deductions = max(0.0, flt(deductions))
     ps.remarks = (remarks or "").strip()
+    gross = flt(ps.base_pay) + flt(ps.overtime_pay) + flt(ps.local_purchase_reimbursement) + ps.bonus
+    if ps.deductions > gross:
+        frappe.throw(f"Deductions ({ps.deductions}) cannot be more than gross pay ({round(gross, 2)}).")
     ps.save(ignore_permissions=True)
 
     _recalculate_run_totals(ps.payroll_run)
     frappe.db.commit()
     return get_payroll_run_detail(ps.payroll_run)
+
+
+@frappe.whitelist()
+def discard_payroll_run(run_name):
+    """Delete a Draft run and free its local-purchase entries for the next run."""
+    _require_finance_access()
+    if not run_name or not frappe.db.exists("WF Payroll Run", run_name):
+        frappe.throw(f"Payroll Run '{run_name}' not found.", frappe.DoesNotExistError)
+    if frappe.db.get_value("WF Payroll Run", run_name, "status") != "Draft":
+        frappe.throw("Only Draft payroll runs can be discarded.")
+
+    payslips = frappe.get_all("WF Payslip", filters={"payroll_run": run_name}, pluck="name")
+    if payslips:
+        frappe.db.sql(
+            "UPDATE `tabWF Work Material Entry` SET reimbursed_payslip = NULL WHERE reimbursed_payslip IN %s",
+            (tuple(payslips),),
+        )
+    for payslip in payslips:
+        frappe.delete_doc("WF Payslip", payslip, ignore_permissions=True)
+    frappe.delete_doc("WF Payroll Run", run_name, ignore_permissions=True)
+    frappe.db.commit()
+    return {"discarded": True, "name": run_name}
 
 
 @frappe.whitelist()
@@ -490,6 +521,12 @@ def mark_payroll_run_paid(run_name):
     return get_payroll_run_detail(run_name)
 
 
+def _csv_text(value):
+    """Stop spreadsheets from running user-entered text as a formula."""
+    text = str(value or "")
+    return f"'{text}" if text[:1] in ("=", "+", "-", "@") else text
+
+
 @frappe.whitelist()
 def export_payroll_csv(run_name):
     _require_finance_access()
@@ -502,6 +539,7 @@ def export_payroll_csv(run_name):
         "Payslip ID",
         "Employee",
         "Employee Name",
+        "Paid To",
         "Pay Basis",
         "Pay Rate",
         "Days Worked",
@@ -521,7 +559,8 @@ def export_payroll_csv(run_name):
         writer.writerow([
             ps["name"],
             ps["employee"],
-            ps["employee_name"],
+            _csv_text(ps["employee_name"]),
+            _csv_text(ps["subcontractor_name"] or "Employee"),
             ps["pay_basis"],
             ps["pay_rate"],
             ps["days_worked"],
@@ -535,7 +574,7 @@ def export_payroll_csv(run_name):
             ps["deductions"],
             ps["net_pay"],
             ps["status"],
-            ps.get("remarks") or "",
+            _csv_text(ps.get("remarks")),
         ])
 
     return {

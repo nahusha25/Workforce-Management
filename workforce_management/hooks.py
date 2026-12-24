@@ -60,7 +60,8 @@ website_route_rules = [
 	{"from_route": "/workforce", "to_route": "workforce"},
 	{"from_route": "/workforce/<path:app_path>", "to_route": "workforce"},
 	{"from_route": "/workforce-login", "to_route": "workforce"},
-	{"from_route": "/profile", "to_route": "workforce"},
+	# Frappe already routes /profile to its own account page, which rejects workforce sessions.
+	{"from_route": "/my-profile", "to_route": "workforce"},
 	{"from_route": "/field", "to_route": "workforce"},
 	{"from_route": "/field/<path:app_path>", "to_route": "workforce"},
 	{"from_route": "/supervisor", "to_route": "workforce"},
@@ -69,6 +70,8 @@ website_route_rules = [
 	{"from_route": "/admin/<path:app_path>", "to_route": "workforce"},
 	{"from_route": "/inventory", "to_route": "workforce"},
 	{"from_route": "/inventory/<path:app_path>", "to_route": "workforce"},
+	# Production nginx serves /assets/* as static files, so the asset register lives at /tools.
+	{"from_route": "/tools", "to_route": "workforce"},
 	{"from_route": "/assets", "to_route": "workforce"},
 	{"from_route": "/assets/<path:app_path>", "to_route": "workforce"},
 	{"from_route": "/payroll", "to_route": "workforce"},

@@ -8,12 +8,13 @@ import {
   ClipboardList,
   Package,
   Users,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   LogOut,
   Menu,
   X,
-  ShieldCheck,
+  Moon,
+  Sun,
   LayoutDashboard,
   Clock,
   ClipboardCheck,
@@ -29,8 +30,10 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { callMethod } from '@/lib/api';
+import { useTheme } from '@/lib/theme';
 import { useAuth } from '@/components/auth/AuthContext';
-import { Badge } from '@/components/ui';
+import { EmployeeAvatar } from '@/components/ui';
+import { BrandMark } from '@/components/BrandMark';
 import { CommandPalette } from '@/components/CommandPalette';
 
 function getNavGroups(role) {
@@ -51,7 +54,7 @@ function getNavGroups(role) {
       {
         label: 'Account',
         items: [
-          { to: '/profile', label: 'My Profile', icon: UserCircle },
+          { to: '/my-profile', label: 'My Profile', icon: UserCircle },
         ],
       },
     ];
@@ -65,7 +68,7 @@ function getNavGroups(role) {
           { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
           { to: '/supervisor/verification', label: 'Verification Queue', icon: ListChecks },
           { to: '/inventory', label: 'Site Inventory', icon: Boxes },
-          { to: '/assets', label: 'Assets & Tools', icon: Hammer },
+          { to: '/tools', label: 'Assets & Tools', icon: Hammer },
         ],
       },
       {
@@ -80,7 +83,7 @@ function getNavGroups(role) {
       {
         label: 'Account',
         items: [
-          { to: '/profile', label: 'My Profile', icon: UserCircle },
+          { to: '/my-profile', label: 'My Profile', icon: UserCircle },
         ],
       },
     ];
@@ -100,7 +103,7 @@ function getNavGroups(role) {
           { to: '/supervisor/attendance', label: 'Team Attendance', icon: ClipboardCheck },
           { to: '/supervisor/verification', label: 'Verification Queue', icon: ListChecks },
           { to: '/inventory', label: 'Site Inventory', icon: Boxes },
-          { to: '/assets', label: 'Assets & Tools', icon: Hammer },
+          { to: '/tools', label: 'Assets & Tools', icon: Hammer },
         ],
       },
       {
@@ -126,7 +129,7 @@ function getNavGroups(role) {
       {
         label: 'Account',
         items: [
-          { to: '/profile', label: 'My Profile', icon: UserCircle },
+          { to: '/my-profile', label: 'My Profile', icon: UserCircle },
         ],
       },
     ];
@@ -141,7 +144,7 @@ function getMobileTabs(role) {
       { to: '/field/attendance', label: 'Attendance', icon: Clock },
       { to: '/field/work-log', label: 'Work Log', icon: ClipboardEdit },
       { to: '/field/assets', label: 'My Tools', icon: Hammer },
-      { to: '/profile', label: 'Profile', icon: UserCircle },
+      { to: '/field/payslips', label: 'Payslips', icon: Wallet },
     ];
   }
   if (role === 'Supervisor') {
@@ -149,19 +152,106 @@ function getMobileTabs(role) {
       { to: '/supervisor/attendance', label: 'Team', icon: ClipboardCheck },
       { to: '/supervisor/verification', label: 'Verify', icon: ListChecks },
       { to: '/inventory', label: 'Stock', icon: Boxes },
-      { to: '/assets', label: 'Assets', icon: Hammer },
+      { to: '/tools', label: 'Assets', icon: Hammer },
     ];
   }
   return [
     { to: '/admin', label: 'Home', icon: LayoutDashboard, end: true },
-    { to: '/inventory', label: 'Stock', icon: Boxes },
-    { to: '/assets', label: 'Assets', icon: Hammer },
-    { to: '/profile', label: 'Profile', icon: UserCircle },
+    { to: '/supervisor/attendance', label: 'Team', icon: ClipboardCheck },
+    { to: '/supervisor/verification', label: 'Verify', icon: ListChecks },
+    { to: '/billing', label: 'Billing', icon: Receipt },
   ];
 }
 
+const COUNT_TONES = {
+  amber: 'bg-amber-400 text-ink',
+  rose: 'bg-rose-500 text-white',
+  blue: 'bg-white/15 text-white',
+};
+
+function SidebarNav({ groups, getCount, collapsed = false, onNavigate }) {
+  return (
+    <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-6 sidebar-scroll" aria-label="Main">
+      {groups.map((group) => (
+        <div key={group.label}>
+          {!collapsed && <p className="px-3 mb-1.5 text-xs font-medium text-white/45">{group.label}</p>}
+          <div className="space-y-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const count = getCount(item.to);
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={onNavigate}
+                  title={collapsed ? item.label : undefined}
+                  aria-label={collapsed ? item.label : undefined}
+                  className={({ isActive }) =>
+                    cn(
+                      'group relative flex items-center gap-3 h-10 px-3 rounded-xl text-sm font-medium transition-colors',
+                      isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:text-white hover:bg-white/5',
+                      collapsed && 'justify-center px-0'
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r-full bg-hivis" aria-hidden="true" />
+                      )}
+                      <Icon className={cn('h-[18px] w-[18px] shrink-0', isActive && 'text-hivis')} />
+                      {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                      {count &&
+                        (collapsed ? (
+                          <span className={cn('absolute top-1.5 right-2 h-2 w-2 rounded-full', COUNT_TONES[count.tone])} />
+                        ) : (
+                          <span
+                            className={cn(
+                              'min-w-5 h-5 px-1.5 inline-flex items-center justify-center text-[11px] font-bold font-mono-num rounded-full shrink-0',
+                              COUNT_TONES[count.tone]
+                            )}
+                          >
+                            {count.value}
+                          </span>
+                        ))}
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function Brand() {
+  return (
+    <div className="flex items-center gap-3 min-w-0">
+      <BrandMark />
+      <p className="text-[15px] font-bold font-wide leading-[1.1] text-white">
+        Workforce
+        <br />
+        Management
+      </p>
+    </div>
+  );
+}
+
+const iconButton =
+  'inline-flex items-center justify-center h-10 w-10 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer';
+
 export function AppLayout({ children }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('wf_sidebar') === 'collapsed';
+    } catch {
+      return false;
+    }
+  });
+  const { dark, toggle } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [badges, setBadges] = useState({
@@ -212,24 +302,15 @@ export function AppLayout({ children }) {
     };
   }, [fetchBadges, location.pathname]);
 
-  const getItemBadge = (to) => {
+  const getCount = (to) => {
     if (to === '/supervisor/verification' && badges.pending_verifications > 0) {
-      return {
-        count: badges.pending_verifications,
-        cls: 'bg-amber-500/20 text-amber-300 border-amber-400/30',
-      };
+      return { value: badges.pending_verifications, tone: 'amber' };
     }
     if (to === '/inventory' && badges.low_stock_items > 0) {
-      return {
-        count: badges.low_stock_items,
-        cls: 'bg-rose-500/20 text-rose-300 border-rose-400/30',
-      };
+      return { value: badges.low_stock_items, tone: 'rose' };
     }
     if (to === '/billing' && badges.unpaid_invoices > 0) {
-      return {
-        count: badges.unpaid_invoices,
-        cls: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/30',
-      };
+      return { value: badges.unpaid_invoices, tone: 'blue' };
     }
     return null;
   };
@@ -239,303 +320,183 @@ export function AppLayout({ children }) {
     navigate('/workforce-login');
   };
 
+  const toggleSidebar = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('wf_sidebar', c ? 'open' : 'collapsed');
+      } catch {
+        // the choice lasts for this visit
+      }
+      return !c;
+    });
+
+  const userName = user?.full_name || user?.user || 'User';
+  const ThemeIcon = dark ? Sun : Moon;
+  const themeLabel = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  const SidebarIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col lg:flex-row">
-      {/* Desktop Sidebar */}
-      <aside
-        className={cn(
-          'hidden lg:flex print:hidden flex-col bg-[#0F172A] text-slate-300 border-r border-slate-800 shrink-0 transition-all duration-200 sticky top-0 h-screen z-30',
-          collapsed ? 'w-[72px]' : 'w-64'
-        )}
+    <div
+      className="min-h-screen bg-canvas flex flex-col lg:flex-row"
+      style={{ '--sidebar-w': collapsed ? '76px' : '264px' }}
+    >
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-indigo-600 focus:text-white"
       >
-        {/* Brand */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800/80">
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-9 w-9 rounded-lg bg-[#4F46E5] flex items-center justify-center text-white font-bold shrink-0 shadow-sm">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            {!collapsed && (
-              <div className="min-w-0">
-                <p className="text-[13px] font-bold text-white tracking-tight leading-tight truncate">
-                  Workforce Management
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5 leading-none truncate">
-                  Field Operations
-                </p>
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-          </button>
+        Skip to content
+      </a>
+
+      <aside className="hidden lg:flex print:hidden flex-col blueprint shrink-0 transition-[width] duration-200 sticky top-0 h-screen z-30 w-[var(--sidebar-w)]">
+        <div className={cn('h-20 px-5 flex items-center', collapsed && 'justify-center px-0')}>
+          {collapsed ? <BrandMark /> : <Brand />}
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-6 sidebar-scroll">
-          {navGroups.map((group) => (
-            <div key={group.label}>
-              {!collapsed && (
-                <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  {group.label}
-                </p>
-              )}
-              <div className="space-y-1">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const itemBadge = getItemBadge(item.to);
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      title={collapsed ? item.label : undefined}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                          isActive
-                            ? 'bg-[#1E293B] text-white shadow-xs border border-slate-700/60'
-                            : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60',
-                          collapsed && 'justify-center px-0'
-                        )
-                      }
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      {!collapsed && <span className="truncate flex-1">{item.label}</span>}
-                      {!collapsed && itemBadge && (
-                        <span
-                          className={cn(
-                            'px-1.5 py-0.5 text-[10px] font-semibold font-mono-num tabular-nums rounded-full border leading-none shrink-0',
-                            itemBadge.cls
-                          )}
-                        >
-                          {itemBadge.count}
-                        </span>
-                      )}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+        <SidebarNav groups={navGroups} getCount={getCount} collapsed={collapsed} />
 
-        {/* User Footer */}
-        <div className="p-3 border-t border-slate-800/80">
-          <div
-            className={cn(
-              'flex items-center gap-3 p-2 rounded-lg bg-slate-800/50',
-              collapsed && 'justify-center'
-            )}
-          >
+        <div className="p-3 border-t border-white/10">
+          <div className={cn('flex items-center gap-1', collapsed && 'flex-col')}>
             <Link
-              to="/profile"
-              className="flex items-center gap-3 flex-1 min-w-0 hover:opacity-90 transition-opacity"
-              title="View Profile"
+              to="/my-profile"
+              title="My profile"
+              className="flex items-center gap-3 flex-1 min-w-0 p-2 rounded-xl hover:bg-white/5 transition-colors"
             >
-              <div className="h-8 w-8 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
-                {(user?.full_name || user?.user || 'A')[0].toUpperCase()}
-              </div>
+              <EmployeeAvatar name={userName} size="sm" />
               {!collapsed && (
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-white truncate">
-                    {user?.full_name || user?.user || 'User'}
-                  </p>
-                  <p className="text-[11px] text-slate-400 truncate">{role}</p>
-                </div>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-semibold text-white truncate">{userName}</span>
+                  <span className="block text-xs text-white/55 truncate">{role}</span>
+                </span>
               )}
             </Link>
-            {!collapsed && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                title="Sign out"
-                className="p-1.5 rounded-md text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Column */}
-      <div className="flex-1 flex flex-col min-w-0 pb-20 lg:pb-0 print:pb-0">
-        {/* Sticky Header */}
-        <header className="sticky top-0 z-20 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 print:hidden">
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 hover:bg-slate-100"
-              aria-label="Open menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div>
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <span>Workforce Management</span>
-                <span>/</span>
-                <span className="text-slate-600 font-medium">{currentNav?.label || 'Workspace'}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Global Command Palette Trigger */}
-          <button
-            type="button"
-            onClick={() => setCmdOpen(true)}
-            className="hidden md:flex items-center justify-between gap-3 w-full max-w-sm h-9 px-3 rounded-lg bg-slate-50 hover:bg-slate-100/80 border border-slate-200/90 text-xs text-slate-400 transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-2 truncate">
-              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span className="truncate">Search pages, sites, employees…</span>
-            </span>
-            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 bg-white border border-slate-200 rounded shrink-0">
-              Ctrl K
-            </kbd>
-          </button>
-
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-              aria-label="Search"
-            >
-              <Search className="h-4 w-4" />
-            </button>
-            <Link to="/profile" className="hidden sm:inline-flex items-center gap-2 text-xs text-slate-600 hover:text-slate-900">
-              <span className="font-medium">{user?.full_name || user?.user}</span>
-            </Link>
-            <Badge tone="indigo" dot>
-              {role}
-            </Badge>
             <button
               type="button"
               onClick={handleLogout}
-              className="lg:hidden p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-100"
               title="Sign out"
+              aria-label="Sign out"
+              className="p-2.5 rounded-xl text-white/55 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
             </button>
           </div>
+        </div>
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-0 print:pb-0">
+        <header className="sticky top-0 z-20 h-16 bg-canvas/85 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-6 lg:px-8 flex items-center gap-2 sm:gap-3 print:hidden">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className={cn(iconButton, 'hidden lg:inline-flex -ml-2.5')}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <SidebarIcon className="h-[18px] w-[18px]" />
+          </button>
+          <BrandMark className="lg:hidden h-8 w-8" />
+          <p className="text-sm font-semibold text-slate-900 truncate">{currentNav?.label || 'Workspace'}</p>
+
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden md:flex items-center gap-2.5 w-72 h-10 px-3 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-sm text-slate-500 transition-colors cursor-pointer"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="truncate flex-1 text-left">Search or jump to</span>
+              <kbd className="px-1.5 py-0.5 text-[11px] font-semibold font-sans text-slate-500 bg-slate-100 rounded-md">
+                Ctrl K
+              </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className={cn(iconButton, 'md:hidden')}
+              aria-label="Search"
+            >
+              <Search className="h-[18px] w-[18px]" />
+            </button>
+            <button type="button" onClick={toggle} className={iconButton} aria-label={themeLabel} title={themeLabel}>
+              <ThemeIcon className="h-[18px] w-[18px]" />
+            </button>
+            <Link to="/my-profile" className="lg:hidden ml-1" aria-label="My profile">
+              <EmployeeAvatar name={userName} size="sm" />
+            </Link>
+          </div>
         </header>
 
-        {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">{children}</main>
+        <main id="main" className="page-enter flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          {children}
+        </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar */}
       <nav
-        className={cn(
-          'lg:hidden print:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-white border-t border-slate-200 grid items-center px-1',
-          mobileTabs.length === 2 ? 'grid-cols-3' : mobileTabs.length === 3 ? 'grid-cols-4' : 'grid-cols-5'
-        )}
+        aria-label="Quick navigation"
+        className="lg:hidden print:hidden fixed bottom-0 inset-x-0 z-30 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none"
       >
-        {mobileTabs.map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              end={tab.end}
-              className={({ isActive }) =>
-                cn(
-                  'flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors',
-                  isActive ? 'text-[#4F46E5]' : 'text-slate-500'
-                )
-              }
-            >
-              <Icon className="h-5 w-5" />
-              <span>{tab.label}</span>
-            </NavLink>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium text-slate-500"
-        >
-          <Menu className="h-5 w-5" />
-          <span>More</span>
-        </button>
+        <div className="pointer-events-auto mx-auto max-w-md grid grid-cols-5 h-16 p-1.5 rounded-2xl bg-ink ring-1 ring-white/10 shadow-[0_16px_40px_-8px_rgb(10_21_48/0.55)]">
+          {mobileTabs.map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                end={tab.end}
+                className={({ isActive }) =>
+                  cn(
+                    'relative flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors',
+                    isActive ? 'bg-hivis text-ink' : 'text-white/70'
+                  )
+                }
+              >
+                <Icon className="h-5 w-5" />
+                <span className="leading-none">{tab.label}</span>
+                {getCount(tab.to) && !location.pathname.startsWith(tab.to) && (
+                  <span
+                    className={cn(
+                      'absolute top-1.5 left-1/2 ml-2 h-2 w-2 rounded-full ring-2 ring-ink',
+                      COUNT_TONES[getCount(tab.to).tone]
+                    )}
+                  />
+                )}
+              </NavLink>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold text-white/70 cursor-pointer"
+          >
+            <Menu className="h-5 w-5" />
+            <span className="leading-none">Menu</span>
+          </button>
+        </div>
       </nav>
 
-      {/* Mobile Slide-Over Menu */}
       {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-slate-900/50" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative z-10 w-72 bg-[#0F172A] text-slate-200 h-full flex flex-col p-4">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-[#4F46E5] flex items-center justify-center text-white">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <span className="font-bold text-white text-sm">Workforce Management</span>
-              </div>
+        <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="fixed inset-0 bg-ink/60 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
+          <div className="relative z-10 w-[19rem] max-w-[85vw] blueprint h-full flex flex-col rounded-r-3xl overflow-hidden">
+            <div className="h-20 px-5 flex items-center justify-between">
+              <Brand />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+                aria-label="Close menu"
+                className="p-2 rounded-xl text-white/60 hover:text-white cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto py-4 space-y-5 sidebar-scroll">
-              {navGroups.map((group) => (
-                <div key={group.label}>
-                  <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    {group.label}
-                  </p>
-                  <div className="space-y-1">
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      const itemBadge = getItemBadge(item.to);
-                      return (
-                        <NavLink
-                          key={item.to}
-                          to={item.to}
-                          end={item.end}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={({ isActive }) =>
-                            cn(
-                              'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium',
-                              isActive ? 'bg-[#1E293B] text-white' : 'text-slate-400 hover:text-white'
-                            )
-                          }
-                        >
-                          <Icon className="h-4 w-4 shrink-0" />
-                          <span className="flex-1 truncate">{item.label}</span>
-                          {itemBadge && (
-                            <span
-                              className={cn(
-                                'px-1.5 py-0.5 text-[10px] font-semibold font-mono-num tabular-nums rounded-full border leading-none shrink-0',
-                                itemBadge.cls
-                              )}
-                            >
-                              {itemBadge.count}
-                            </span>
-                          )}
-                        </NavLink>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="pt-3 border-t border-slate-800">
+            <SidebarNav groups={navGroups} getCount={getCount} onNavigate={() => setMobileMenuOpen(false)} />
+            <div className="p-3 border-t border-white/10">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-400 hover:bg-slate-800"
+                className="w-full flex items-center gap-3 px-3 h-11 rounded-xl text-sm font-medium text-white/75 hover:bg-white/5 hover:text-white cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
-                <span>Sign Out</span>
+                Sign out
               </button>
             </div>
           </div>

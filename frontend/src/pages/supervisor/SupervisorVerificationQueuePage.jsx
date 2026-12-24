@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { formatINR } from '@/lib/utils';
+import { formatINR, localDate } from '@/lib/utils';
 import {
   Badge,
   Button,
@@ -24,18 +24,15 @@ import {
   StatusBadge,
 } from '@/components/ui';
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function SupervisorVerificationQueuePage() {
   const navigate = useNavigate();
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(() => localDate());
   const [site, setSite] = useState('');
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState({});
   const [records, setRecords] = useState([]);
   const [sites, setSites] = useState([]);
+  const [pendingDates, setPendingDates] = useState([]);
 
   const loadQueue = useCallback(async () => {
     setLoading(true);
@@ -47,6 +44,7 @@ export function SupervisorVerificationQueuePage() {
       setSummary(res?.summary || {});
       setRecords(res?.records || []);
       setSites(res?.sites || []);
+      setPendingDates(res?.pending_dates || []);
     } catch (err) {
       toast.error(err.message || 'Failed to load verification queue');
     } finally {
@@ -57,6 +55,16 @@ export function SupervisorVerificationQueuePage() {
   useEffect(() => {
     loadQueue();
   }, [loadQueue]);
+
+  // An employee can log two sites in a day, so the link names the exact log
+  const openDay = (row) => {
+    const log = row.daily_work_log?.name;
+    navigate(
+      `/supervisor/verification/${encodeURIComponent(row.employee)}/${date}${log ? `?log=${encodeURIComponent(log)}` : ''}`
+    );
+  };
+
+  const otherDates = pendingDates.filter((d) => d.date !== date).slice(0, 6);
 
   const columns = [
     {
@@ -154,9 +162,9 @@ export function SupervisorVerificationQueuePage() {
           variant={row.daily_work_log ? 'primary' : 'secondary'}
           className="whitespace-nowrap"
           iconRight={ChevronRight}
-          onClick={() => navigate(`/supervisor/verification/${encodeURIComponent(row.employee)}/${date}`)}
+          onClick={() => openDay(row)}
         >
-          Review Day
+          {row.daily_work_log ? 'Review' : 'View'}
         </Button>
       ),
     },
@@ -166,9 +174,9 @@ export function SupervisorVerificationQueuePage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Supervisor Verification Queue</h1>
-          <p className="text-sm text-slate-500">
-            Review daily work logs, point-to-point measurements, progress photos, and material bills.
+          <h1 className="page-title">Verification Queue</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Check the day's measurements, photos and bills before they count towards pay and invoices
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -189,10 +197,23 @@ export function SupervisorVerificationQueuePage() {
         </div>
       </div>
 
+      {otherDates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+          <span className="text-sm font-medium text-amber-900 mr-1">Also waiting on other days</span>
+          {otherDates.map((d) => (
+            <Button key={d.date} size="sm" variant="secondary" onClick={() => setDate(d.date)}>
+              {new Date(`${d.date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+              <span className="text-slate-500">{d.count}</span>
+            </Button>
+          ))}
+        </div>
+      )}
+
       {loading && records.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             label="Employees Logged"
             value={`${summary.employees_logged || 0} / ${summary.total_employees || 0}`}

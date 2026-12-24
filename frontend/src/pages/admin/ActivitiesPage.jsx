@@ -144,7 +144,7 @@ export function ActivitiesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Activities & Rates</h1>
+          <h1 className="page-title">Activities & Rates</h1>
           <p className="text-sm text-slate-500">Define billable work activities, units of measure, and standard rates.</p>
         </div>
         <Button onClick={openNew}>

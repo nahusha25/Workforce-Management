@@ -4,38 +4,54 @@ import { cn } from '@/lib/utils';
 
 const variants = {
   primary:
-    'bg-[#4F46E5] text-white hover:bg-[#4338CA] shadow-sm focus-visible:ring-indigo-500 border border-transparent',
-  secondary:
-    'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200 shadow-xs focus-visible:ring-slate-400',
-  ghost:
-    'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent focus-visible:ring-slate-400',
+    'bg-indigo-600 text-white shadow-[0_1px_0_rgb(255_255_255/0.18)_inset,0_6px_16px_-6px_rgb(31_75_232/0.55)] hover:brightness-110',
+  secondary: 'bg-white text-slate-700 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 shadow-xs',
+  ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+  quietDanger: 'text-rose-600 hover:bg-rose-50',
   danger:
-    'bg-rose-600 text-white hover:bg-rose-700 shadow-sm focus-visible:ring-rose-500 border border-transparent',
+    'bg-rose-600 text-white shadow-[0_1px_0_rgb(255_255_255/0.18)_inset,0_6px_16px_-6px_rgb(225_29_72/0.5)] hover:brightness-110',
 };
 
 const sizes = {
   sm: 'h-8 px-3 text-xs rounded-lg gap-1.5',
-  md: 'h-9 px-4 text-sm rounded-lg gap-2',
-  lg: 'h-10 px-5 text-sm rounded-lg gap-2',
-  icon: 'h-9 w-9 p-0 rounded-lg justify-center',
+  md: 'h-10 px-4 text-sm rounded-xl gap-2',
+  lg: 'h-12 px-6 text-base rounded-xl gap-2',
+  icon: 'h-10 w-10 p-0 rounded-xl',
 };
 
 export const Button = React.forwardRef(
-  ({ className, variant = 'primary', size = 'md', loading = false, disabled, children, ...props }, ref) => {
+  (
+    {
+      className,
+      variant = 'primary',
+      size = 'md',
+      type = 'button',
+      loading = false,
+      disabled,
+      icon: Icon,
+      iconRight: IconRight,
+      children,
+      ...props
+    },
+    ref
+  ) => {
+    const iconCls = size === 'sm' ? 'h-3.5 w-3.5 shrink-0' : 'h-4 w-4 shrink-0';
     return (
       <button
         ref={ref}
+        type={type}
         disabled={disabled || loading}
         className={cn(
-          'inline-flex items-center justify-center font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none cursor-pointer',
+          'inline-flex items-center justify-center font-semibold whitespace-nowrap transition-[filter,background-color,border-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer',
           variants[variant],
           sizes[size],
           className
         )}
         {...props}
       >
-        {loading && <Loader2 className="h-4 w-4 animate-spin shrink-0" />}
+        {loading ? <Loader2 className={cn(iconCls, 'animate-spin')} /> : Icon && <Icon className={iconCls} />}
         {children}
+        {IconRight && <IconRight className={iconCls} />}
       </button>
     );
   }

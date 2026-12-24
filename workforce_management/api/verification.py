@@ -1,10 +1,24 @@
+from collections import Counter
+
 import frappe
 from frappe.utils import now_datetime, nowdate
 from workforce_management.api.attendance import _require_supervisor_or_above
+from workforce_management.api.inventory import post_work_consumption, reverse_work_consumption
 from workforce_management.api.work_log import _serialize_daily_log
 
 
 VALID_REVIEW_ACTIONS = {"Approved", "Rejected", "Correction Required"}
+
+
+def _get_pending_dates(site=None):
+    """Days with logs still waiting for verification, newest first, so none is missed on another date."""
+    filters = {"day_verified": 0, "status": ["in", ["Submitted", "Correction Required"]]}
+    if site:
+        filters["site"] = site
+    counts = Counter(
+        str(d) for d in frappe.get_all("WF Daily Work Log", filters=filters, pluck="work_date")
+    )
+    return [{"date": d, "count": counts[d]} for d in sorted(counts, reverse=True)]
 
 
 @frappe.whitelist()
@@ -62,12 +76,14 @@ def get_daily_verification_queue(date=None, site=None):
         ],
         order_by="modified desc",
     )
-    log_by_emp = {}
+    logs_by_emp = {}
     for l in logs:
-        if l["employee"] not in log_by_emp:
-            log_by_emp[l["employee"]] = l
+        logs_by_emp.setdefault(l["employee"], []).append(l)
+    att_by_emp_site = {}
+    for a in attendances:
+        att_by_emp_site.setdefault((a["employee"], a["site"]), a)
 
-    log_names = [l["name"] for l in log_by_emp.values()]
+    log_names = [l["name"] for l in logs]
     lines_by_log = {}
     mats_by_log = {}
 
@@ -102,9 +118,12 @@ def get_daily_verification_queue(date=None, site=None):
             mats_by_log.setdefault(mat["daily_work_log"], []).append(mat)
 
     rows = []
-    for emp in employees:
+    # One row per work log: an employee can log two sites on the same day.
+    emp_logs = [(emp, log) for emp in employees for log in logs_by_emp.get(emp["name"]) or [None]]
+    for emp, log in emp_logs:
         att = att_by_emp.get(emp["name"])
-        log = log_by_emp.get(emp["name"])
+        if log:
+            att = att_by_emp_site.get((emp["name"], log["site"])) or att
 
         if site and not att and not log:
             continue
@@ -169,8 +188,8 @@ def get_daily_verification_queue(date=None, site=None):
     )
 
     summary = {
-        "total_employees": len(rows),
-        "employees_logged": sum(1 for r in rows if r["daily_work_log"]),
+        "total_employees": len({r["employee"] for r in rows}),
+        "employees_logged": len({r["employee"] for r in rows if r["daily_work_log"]}),
         "pending_reviews": sum(
             1 for r in rows if r["daily_work_log"] and not r["day_verified"] and r["log_status"] in ("Submitted", "Approved", "Correction Required", "Rejected")
         ),
@@ -191,11 +210,12 @@ def get_daily_verification_queue(date=None, site=None):
         "summary": summary,
         "records": rows,
         "sites": sites,
+        "pending_dates": _get_pending_dates(site),
     }
 
 
 @frappe.whitelist()
-def get_employee_day_detail(employee, date=None):
+def get_employee_day_detail(employee, date=None, daily_work_log=None):
     _require_supervisor_or_above()
     if not employee or not frappe.db.exists("WF Employee", employee):
         frappe.throw("Employee not found.", frappe.DoesNotExistError)
@@ -203,40 +223,50 @@ def get_employee_day_detail(employee, date=None):
     target_date = date or nowdate()
     emp_doc = frappe.get_doc("WF Employee", employee)
 
-    att = frappe.db.get_value(
-        "WF Attendance",
-        {"employee": employee, "attendance_date": target_date},
-        [
-            "name",
-            "site",
-            "site_name",
-            "attendance_date",
-            "check_in_time",
-            "check_in_distance_m",
-            "check_in_selfie",
-            "is_geofence_flagged",
-            "check_out_time",
-            "check_out_distance_m",
-            "check_out_selfie",
-            "total_working_hours",
-            "override_status",
-            "override_remarks",
-        ],
-        as_dict=True,
-        order_by="check_in_time desc",
-    )
-    if att and att.get("site"):
-        att["permitted_radius_m"] = float(
-            frappe.db.get_value("WF Project Site", att["site"], "geofence_radius_m") or 150
-        )
-
     log_name = frappe.db.get_value(
         "WF Daily Work Log",
-        {"employee": employee, "work_date": target_date},
+        {
+            "employee": employee,
+            "work_date": target_date,
+            **({"name": daily_work_log} if daily_work_log else {}),
+        },
         "name",
         order_by="modified desc",
     )
     daily_log = _serialize_daily_log(log_name)
+
+    att_fields = [
+        "name",
+        "site",
+        "site_name",
+        "attendance_date",
+        "check_in_time",
+        "check_in_distance_m",
+        "check_in_selfie",
+        "is_geofence_flagged",
+        "check_out_time",
+        "check_out_distance_m",
+        "check_out_selfie",
+        "total_working_hours",
+        "override_status",
+        "override_remarks",
+    ]
+    att = None
+    # Prefer the shift at the logged site, then any shift that day.
+    for site_filter in ([{"site": daily_log["site"]}] if daily_log else []) + [{}]:
+        att = frappe.db.get_value(
+            "WF Attendance",
+            {"employee": employee, "attendance_date": target_date, **site_filter},
+            att_fields,
+            as_dict=True,
+            order_by="check_in_time desc",
+        )
+        if att:
+            break
+    if att and att.get("site"):
+        att["permitted_radius_m"] = float(
+            frappe.db.get_value("WF Project Site", att["site"], "geofence_radius_m") or 150
+        )
 
     return {
         "date": target_date,
@@ -273,54 +303,25 @@ def review_work_item(item_type, item_name, action, remarks=""):
     item_doc = frappe.get_doc(doctype, item_name)
     log_doc = frappe.get_doc("WF Daily Work Log", item_doc.daily_work_log)
 
-    # Real-Time Stock Sync on approving Site Stock material usage (idempotent)
-    if item_type == "material" and action == "Approved" and item_doc.usage_type == "Site Stock":
-        existing_movement = frappe.db.get_value(
-            "WF Material Movement",
-            {"reference_material_entry": item_doc.name, "movement_type": "Work Consumption"},
-            "name",
-        )
-        if not existing_movement and frappe.db.exists("DocType", "WF Site Stock"):
-            qty = float(item_doc.quantity or 0)
-            ownership = getattr(item_doc, "stock_ownership", None) or "Company Owned"
-            stock_name = frappe.db.get_value(
-                "WF Site Stock",
-                {"site": log_doc.site, "material": item_doc.material, "stock_ownership": ownership},
-                "name",
-            )
-            before_qty = 0.0
-            after_qty = 0.0
-            if stock_name:
-                stock_doc = frappe.get_doc("WF Site Stock", stock_name)
-                before_qty = float(stock_doc.current_qty or 0)
-                if before_qty < qty:
-                    frappe.throw(
-                        f"Insufficient {ownership.lower()} stock for {item_doc.material_name or item_doc.material} at {log_doc.site_name or log_doc.site}: available {before_qty}, required {qty}."
-                    )
-                after_qty = round(before_qty - qty, 3)
-                stock_doc.current_qty = after_qty
-                stock_doc.last_updated = now_datetime()
-                stock_doc.save(ignore_permissions=True)
+    if log_doc.status == "Draft":
+        frappe.throw("This work log is still a draft. It can be reviewed once the employee submits it.")
 
-            if frappe.db.exists("DocType", "WF Material Movement"):
-                mov = frappe.new_doc("WF Material Movement")
-                mov.movement_type = "Work Consumption"
-                mov.stock_ownership = ownership
-                if ownership == "Client Supplied" and stock_name:
-                    mov.client = frappe.db.get_value("WF Site Stock", stock_name, "client")
-                mov.material = item_doc.material
-                mov.from_site = log_doc.site
-                mov.quantity = qty
-                mov.before_qty = before_qty
-                mov.after_qty = after_qty
-                mov.unit_cost = 0.0 if ownership == "Client Supplied" else float(item_doc.unit_cost or 0)
-                mov.total_cost = 0.0 if ownership == "Client Supplied" else float(item_doc.total_cost or 0)
-                mov.reference_log = log_doc.name
-                mov.reference_material_entry = item_doc.name
-                mov.remarks = f"Auto-deducted on approval of {item_doc.name}"
-                mov.performed_by = frappe.session.user
-                mov.movement_date = now_datetime()
-                mov.insert(ignore_permissions=True)
+    if action != "Approved":
+        if item_type == "activity" and item_doc.billed_invoice:
+            frappe.throw(
+                f"This work is already on invoice {item_doc.billed_invoice}. Cancel the invoice before changing its review."
+            )
+        if item_type == "material" and item_doc.reimbursed_payslip:
+            frappe.throw(
+                f"This purchase is already on payslip {item_doc.reimbursed_payslip} and can no longer be changed."
+            )
+
+    # Keep site stock in step with the review decision
+    if item_type == "material" and item_doc.usage_type == "Site Stock":
+        if action == "Approved":
+            post_work_consumption(item_doc, log_doc)
+        else:
+            reverse_work_consumption(item_doc, log_doc)
 
     item_doc.review_status = action
     item_doc.review_remarks = clean_remarks
@@ -404,6 +405,8 @@ def complete_day_verification(daily_work_log):
         frappe.throw(
             f"All items must be reviewed before completing day verification ({pending_count} item(s) still Pending)."
         )
+    if "Correction Required" in all_statuses:
+        frappe.throw("Corrections are still outstanding. The employee must resubmit before the day can be verified.")
 
     actor_name = frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
     log_doc.day_verified = 1

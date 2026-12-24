@@ -2,9 +2,12 @@ import base64
 import math
 import uuid
 import frappe
-from frappe.utils import get_datetime, now_datetime, nowdate
+from frappe.utils import add_to_date, get_datetime, now_datetime, nowdate
 from workforce_management.api.master_data import _require_authenticated
 
+
+# A shift may run past midnight; after this long an open check-in counts as forgotten.
+MAX_SHIFT_HOURS = 18
 
 SUPERVISOR_ROLES = {"Supervisor", "Director", "Administrator", "System Manager"}
 
@@ -42,6 +45,20 @@ def _get_current_employee(require_active=True):
     if require_active and emp_doc.status != "Active":
         frappe.throw("Your employee profile is inactive.")
     return emp_doc
+
+
+def _get_open_attendance(employee):
+    """Name of the employee's running shift, including one that started yesterday."""
+    return frappe.db.get_value(
+        "WF Attendance",
+        {
+            "employee": employee,
+            "check_in_time": [">=", add_to_date(now_datetime(), hours=-MAX_SHIFT_HOURS)],
+            "check_out_time": ["is", "not set"],
+        },
+        "name",
+        order_by="check_in_time desc",
+    )
 
 
 def _save_selfie_file(selfie_data, docname, prefix):
@@ -93,12 +110,8 @@ def check_in(site, latitude, longitude, selfie=None):
         frappe.throw("You are not assigned to the selected project site.")
 
     today_str = nowdate()
-    open_att = frappe.db.exists(
-        "WF Attendance",
-        {"employee": emp.name, "attendance_date": today_str, "check_out_time": ["is", "not set"]},
-    )
-    if open_att:
-        frappe.throw("You already have an active check-in for today. Please check out first.")
+    if _get_open_attendance(emp.name):
+        frappe.throw("You already have an active check-in. Please check out first.")
 
     if latitude is None or longitude is None:
         frappe.throw("GPS latitude and longitude are required for check-in.")
@@ -152,18 +165,15 @@ def check_out(attendance_name=None, latitude=None, longitude=None, selfie=None):
         if doc.employee != emp.name:
             frappe.throw("You can only check out of your own attendance record.", frappe.PermissionError)
     else:
-        open_name = frappe.db.get_value(
-            "WF Attendance",
-            {"employee": emp.name, "attendance_date": nowdate(), "check_out_time": ["is", "not set"]},
-            "name",
-            order_by="creation desc",
-        )
+        open_name = _get_open_attendance(emp.name)
         if not open_name:
-            frappe.throw("No active check-in found for today.")
+            frappe.throw("No active check-in found.")
         doc = frappe.get_doc("WF Attendance", open_name)
 
     if doc.check_out_time:
         frappe.throw("You have already checked out for this shift.")
+    if doc.check_in_time and get_datetime(doc.check_in_time) < add_to_date(now_datetime(), hours=-MAX_SHIFT_HOURS):
+        frappe.throw("This shift is too old to check out of. Ask your supervisor to close it.")
 
     site_doc = frappe.get_doc("WF Project Site", doc.site)
     checkout_dt = now_datetime()
@@ -289,10 +299,8 @@ def get_my_attendance(limit=15):
         r["permitted_radius_m"] = site_radius_map.get(r["site"], 150)
 
     today_str = nowdate()
-    today_record = next(
-        (r for r in records if str(r["attendance_date"]) == today_str and not r["check_out_time"]),
-        None,
-    ) or next((r for r in records if str(r["attendance_date"]) == today_str), None)
+    open_name = _get_open_attendance(emp_doc.name)
+    today_record = next((r for r in records if r["name"] == open_name), None) or next((r for r in records if str(r["attendance_date"]) == today_str), None)
 
     return {
         "employee": {
@@ -401,6 +409,8 @@ def review_geofence_exception(attendance_name, action, remarks):
         frappe.throw("Attendance record not found.", frappe.DoesNotExistError)
 
     doc = frappe.get_doc("WF Attendance", attendance_name)
+    if not doc.is_geofence_flagged:
+        frappe.throw("This attendance record has no geofence exception to review.")
     doc.override_status = action
     doc.override_by = frappe.session.user
     doc.override_remarks = clean_remarks
@@ -408,4 +418,43 @@ def review_geofence_exception(attendance_name, action, remarks):
     doc.save(ignore_permissions=True)
     frappe.db.commit()
 
+    return doc.as_dict()
+
+
+@frappe.whitelist()
+def close_open_shift(attendance_name, check_out_time, remarks):
+    """Let a supervisor close a shift whose employee forgot to check out."""
+    _require_supervisor_or_above()
+
+    clean_remarks = (remarks or "").strip()
+    if not clean_remarks:
+        frappe.throw("Remarks are required when closing a shift for an employee.")
+    if not attendance_name or not frappe.db.exists("WF Attendance", attendance_name):
+        frappe.throw("Attendance record not found.", frappe.DoesNotExistError)
+
+    doc = frappe.get_doc("WF Attendance", attendance_name)
+    if doc.check_out_time:
+        frappe.throw("This shift is already checked out.")
+    if not doc.check_in_time:
+        frappe.throw("This record has no check-in time.")
+
+    out_time = get_datetime(check_out_time)
+    if not out_time:
+        frappe.throw("Please enter a valid check-out time.")
+    hours = (out_time - get_datetime(doc.check_in_time)).total_seconds() / 3600.0
+    if hours <= 0:
+        frappe.throw("Check-out must be after check-in.")
+    if hours > MAX_SHIFT_HOURS:
+        frappe.throw(f"A shift cannot be longer than {MAX_SHIFT_HOURS} hours.")
+    if out_time > now_datetime():
+        frappe.throw("Check-out cannot be in the future.")
+
+    doc.check_out_time = out_time
+    doc.total_working_hours = round(hours, 2)
+    note = f"Shift closed by supervisor: {clean_remarks}"
+    doc.override_remarks = f"{doc.override_remarks} | {note}" if doc.override_remarks else note
+    doc.override_by = frappe.session.user
+    doc.override_at = now_datetime()
+    doc.save(ignore_permissions=True)
+    frappe.db.commit()
     return doc.as_dict()

@@ -144,7 +144,7 @@ export function ProjectsPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Projects</h1>
+          <h1 className="page-title">Projects</h1>
           <p className="text-sm text-slate-500">Link projects to clients with start/end dates and status tracking.</p>
         </div>
         <Button onClick={openNew}>

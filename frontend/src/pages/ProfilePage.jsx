@@ -57,12 +57,12 @@ export function ProfilePage() {
       <Card>
         <CardContent className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-indigo-50 border border-indigo-200 text-[#4F46E5] flex items-center justify-center text-xl font-bold shrink-0">
+            <div className="h-14 w-14 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center text-xl font-bold shrink-0">
               {(profile?.full_name || ctx?.full_name || ctx?.user || 'U')[0].toUpperCase()}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900">
+                <h1 className="page-title">
                   {profile?.full_name || ctx?.full_name || ctx?.user}
                 </h1>
                 {profile?.employee_code && (
@@ -102,9 +102,9 @@ export function ProfilePage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Contact & Employment Details */}
         <Card>
-          <CardHeader>
+          <CardHeader className="flex-col items-start gap-0">
             <CardTitle className="flex items-center gap-2">
-              <UserCircle className="h-4 w-4 text-[#4F46E5]" />
+              <UserCircle className="h-4 w-4 text-indigo-600" />
               Contact & Employment Details
             </CardTitle>
             <CardDescription>System identity and compensation configuration</CardDescription>
@@ -149,9 +149,9 @@ export function ProfilePage() {
 
         {/* Reporting Supervisor */}
         <Card>
-          <CardHeader>
+          <CardHeader className="flex-col items-start gap-0">
             <CardTitle className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-[#4F46E5]" />
+              <UserCheck className="h-4 w-4 text-indigo-600" />
               Reporting Supervisor
             </CardTitle>
             <CardDescription>Primary escalation & attendance review contact</CardDescription>
@@ -190,9 +190,9 @@ export function ProfilePage() {
 
       {/* Assigned Project Sites */}
       <Card>
-        <CardHeader>
+        <CardHeader className="flex-col items-start gap-0">
           <CardTitle className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-[#4F46E5]" />
+            <MapPin className="h-4 w-4 text-indigo-600" />
             Assigned Project Sites ({assignedSites.length})
           </CardTitle>
           <CardDescription>Authorized work locations and permitted GPS geofence radii</CardDescription>
@@ -223,7 +223,7 @@ export function ProfilePage() {
                       <Navigation className="h-3 w-3 text-slate-400" />
                       {Number(site.latitude).toFixed(5)}, {Number(site.longitude).toFixed(5)}
                     </span>
-                    <span className="font-mono-num font-semibold text-[#4F46E5]">
+                    <span className="font-mono-num font-semibold text-indigo-600">
                       {site.geofence_radius_m} m
                     </span>
                   </div>

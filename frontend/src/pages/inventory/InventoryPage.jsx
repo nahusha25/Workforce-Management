@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { readImage } from '@/lib/image';
 import { cn, formatINR } from '@/lib/utils';
 import {
   Badge,
@@ -29,15 +30,6 @@ import {
   StatusBadge,
   Textarea,
 } from '@/components/ui';
-
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 export function InventoryPage() {
   const [loading, setLoading] = useState(true);
@@ -529,7 +521,7 @@ export function InventoryPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Site Material Inventory</h1>
+          <h1 className="page-title">Site Material Inventory</h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Live site-wise stock balances, inward receipts, inter-site transfers, and immutable ledger.
           </p>
@@ -551,7 +543,7 @@ export function InventoryPage() {
       {loading && stockRows.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             label="Active SKUs Tracked"
             value={summary.active_skus || 0}
@@ -902,7 +894,7 @@ export function InventoryPage() {
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
-                  const dataUrl = await readFileAsDataUrl(file);
+                  const dataUrl = await readImage(file);
                   setInwardForm((f) => ({ ...f, challan_or_bill_photo: dataUrl }));
                 }
               }}

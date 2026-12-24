@@ -1,8 +1,12 @@
 import json
 import frappe
-from frappe.utils import add_days, flt, nowdate
+from frappe.utils import add_days, flt, getdate, nowdate
 from workforce_management.api.master_data import _parse_payload
 from workforce_management.api.payroll import _require_finance_access
+
+
+# A verified day keeps its approved lines billable even when another item that day was
+# rejected, which marks the whole log "Rejected". Each line still needs its own approval.
 
 
 def _compute_billable_items(client, project, billing_start, billing_end, project_site=None):
@@ -31,7 +35,7 @@ def _compute_billable_items(client, project, billing_start, billing_end, project
         INNER JOIN `tabWF Daily Work Log` dwl ON dwl.name = wal.daily_work_log
         INNER JOIN `tabWF Work Order` wo ON wo.name = wal.work_order
         INNER JOIN `tabWF Activity` act ON act.name = wal.activity
-        WHERE dwl.status = 'Approved'
+        WHERE dwl.status IN ('Approved', 'Rejected')
           AND dwl.day_verified = 1
           AND dwl.work_date BETWEEN %(billing_start)s AND %(billing_end)s
           AND wal.review_status = 'Approved'
@@ -197,16 +201,28 @@ def get_client_invoices(client=None, status=None):
         order_by="creation desc",
     )
 
+    today = getdate(nowdate())
+    for inv in invoices:
+        inv["is_overdue"] = bool(
+            inv["status"] in ("Issued", "Partially Paid") and inv["due_date"] and getdate(inv["due_date"]) < today
+        )
+
     all_invoices = frappe.get_all(
         "WF Client Invoice",
         filters={"status": ["!=", "Cancelled"]},
-        fields=["grand_total", "amount_paid", "balance_due", "status"],
+        fields=["grand_total", "amount_paid", "balance_due", "status", "due_date"],
     )
     total_invoiced = round(sum(flt(i["grand_total"]) for i in all_invoices), 2)
     total_collected = round(sum(flt(i["amount_paid"]) for i in all_invoices), 2)
     outstanding_balance = round(
         sum(flt(i["balance_due"]) for i in all_invoices if i["status"] in ("Issued", "Partially Paid")), 2
     )
+
+    overdue = [
+        i
+        for i in all_invoices
+        if i["status"] in ("Issued", "Partially Paid") and i["due_date"] and getdate(i["due_date"]) < today
+    ]
 
     unbilled_verified_work = flt(
         frappe.db.sql(
@@ -215,7 +231,7 @@ def get_client_invoices(client=None, status=None):
             FROM `tabWF Work Activity Line` wal
             INNER JOIN `tabWF Daily Work Log` dwl ON dwl.name = wal.daily_work_log
             INNER JOIN `tabWF Activity` act ON act.name = wal.activity
-            WHERE dwl.status = 'Approved'
+            WHERE dwl.status IN ('Approved', 'Rejected')
               AND dwl.day_verified = 1
               AND wal.review_status = 'Approved'
               AND IFNULL(wal.billed_invoice, '') = ''
@@ -230,6 +246,8 @@ def get_client_invoices(client=None, status=None):
             "total_collected": total_collected,
             "outstanding_balance": outstanding_balance,
             "unbilled_verified_work": round(unbilled_verified_work, 2),
+            "overdue_count": len(overdue),
+            "overdue_balance": round(sum(flt(i["balance_due"]) for i in overdue), 2),
         },
     }
 

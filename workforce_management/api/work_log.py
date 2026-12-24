@@ -2,12 +2,14 @@ import base64
 import json
 import uuid
 import frappe
-from frappe.utils import now_datetime, nowdate
+from frappe.utils import flt, getdate, now_datetime, nowdate
 from workforce_management.api.attendance import _get_current_employee
 from workforce_management.api.master_data import _parse_payload, _require_authenticated
 
 
 EDITABLE_STATUSES = {"Draft", "Correction Required"}
+# Rows a supervisor has already decided on; resubmitting a corrected log must not change them.
+LOCKED_REVIEW_STATUSES = {"Approved", "Rejected"}
 
 
 def _save_image_file(image_data, doctype, docname, prefix):
@@ -256,14 +258,6 @@ def get_work_log_form_context(work_date=None, site=None):
         "name",
         order_by="modified desc",
     )
-    if not log_name and site:
-        # Fallback: check if employee has a log on that date for another site
-        log_name = frappe.db.get_value(
-            "WF Daily Work Log",
-            {"employee": emp_doc.name, "work_date": target_date},
-            "name",
-            order_by="modified desc",
-        )
 
     daily_log = _serialize_daily_log(log_name)
 
@@ -307,6 +301,8 @@ def save_daily_work_log(payload=None):
 
     if not site or not frappe.db.exists("WF Project Site", site):
         frappe.throw("Please select a valid project site.")
+    if getdate(work_date) > getdate(nowdate()):
+        frappe.throw("Work date cannot be in the future.")
 
     log_name = data.get("name")
     if log_name and frappe.db.exists("WF Daily Work Log", log_name):
@@ -317,6 +313,16 @@ def save_daily_work_log(payload=None):
             frappe.throw(
                 f"Daily work log in '{log_doc.status}' status cannot be edited."
             )
+        if frappe.db.exists(
+            "WF Daily Work Log",
+            {
+                "employee": emp_doc.name,
+                "work_date": log_doc.work_date,
+                "site": site,
+                "name": ["!=", log_doc.name],
+            },
+        ):
+            frappe.throw("You already have a work log for this site on this date.")
     else:
         existing_name = frappe.db.get_value(
             "WF Daily Work Log",
@@ -339,6 +345,8 @@ def save_daily_work_log(payload=None):
     log_doc.remarks = remarks
 
     attendance_name = data.get("attendance")
+    if attendance_name and frappe.db.get_value("WF Attendance", attendance_name, "employee") != emp_doc.name:
+        attendance_name = None
     if not attendance_name:
         attendance_name = frappe.db.get_value(
             "WF Attendance",
@@ -356,6 +364,9 @@ def save_daily_work_log(payload=None):
     if submit_flag:
         if not activity_lines_data:
             frappe.throw("Add at least one work activity line before submitting for verification.")
+        for idx, line in enumerate(activity_lines_data, start=1):
+            if sum(flt(m.get("quantity")) for m in line.get("measurements") or []) <= 0:
+                frappe.throw(f"Activity #{idx} needs at least one measurement with a quantity.")
         for idx, mat in enumerate(material_entries_data, start=1):
             if mat.get("usage_type") == "Local Purchase" and not mat.get("bill_photo"):
                 frappe.throw(f"Bill photo is required for Local Purchase material row #{idx}.")
@@ -367,20 +378,24 @@ def save_daily_work_log(payload=None):
         log_doc.save(ignore_permissions=True)
 
     # Sync Activity Lines
-    existing_line_names = set(
-        frappe.get_all(
+    existing_lines = {
+        row.name: row.review_status
+        for row in frappe.get_all(
             "WF Work Activity Line",
             filters={"daily_work_log": log_doc.name},
-            pluck="name",
+            fields=["name", "review_status"],
         )
-    )
-    kept_line_names = set()
+    }
+    existing_line_names = set(existing_lines)
+    kept_line_names = {n for n, status in existing_lines.items() if status in LOCKED_REVIEW_STATUSES}
 
     for line_data in activity_lines_data:
         if not line_data.get("work_order") or not line_data.get("activity"):
             frappe.throw("Each activity line requires a Work Order and an Activity.")
 
         line_name = line_data.get("name")
+        if existing_lines.get(line_name) in LOCKED_REVIEW_STATUSES:
+            continue
         if line_name and line_name in existing_line_names:
             line_doc = frappe.get_doc("WF Work Activity Line", line_name)
             kept_line_names.add(line_name)
@@ -398,6 +413,8 @@ def save_daily_work_log(payload=None):
             start_pt = str(m.get("start_point") or "").strip()
             end_pt = str(m.get("end_point") or "").strip()
             qty = float(m.get("quantity") or 0)
+            if qty < 0:
+                frappe.throw("Measurement quantity cannot be negative.")
             if not start_pt or not end_pt:
                 frappe.throw("Start Point and End Point are required for all measurement rows.")
             line_doc.append(
@@ -435,21 +452,29 @@ def save_daily_work_log(payload=None):
         frappe.delete_doc("WF Work Activity Line", old_line, ignore_permissions=True)
 
     # Sync Material Entries
-    existing_mat_names = set(
-        frappe.get_all(
+    existing_mats = {
+        row.name: row
+        for row in frappe.get_all(
             "WF Work Material Entry",
             filters={"daily_work_log": log_doc.name},
-            pluck="name",
+            fields=["name", "review_status", "total_cost"],
         )
-    )
-    kept_mat_names = set()
-    total_material_cost = 0.0
+    }
+    existing_mat_names = set(existing_mats)
+    kept_mat_names = {n for n, row in existing_mats.items() if row.review_status in LOCKED_REVIEW_STATUSES}
+    total_material_cost = sum(flt(existing_mats[n].total_cost) for n in kept_mat_names)
 
     for mat_data in material_entries_data:
         if not mat_data.get("material"):
             frappe.throw("Each material entry requires a Material selection.")
 
         mat_name = mat_data.get("name")
+        if mat_name in existing_mats and existing_mats[mat_name].review_status in LOCKED_REVIEW_STATUSES:
+            continue
+        if flt(mat_data.get("quantity")) < 0 or flt(mat_data.get("unit_cost")) < 0:
+            frappe.throw("Material quantity and cost cannot be negative.")
+        if submit_flag and flt(mat_data.get("quantity")) <= 0:
+            frappe.throw("Every material entry needs a quantity greater than zero.")
         if mat_name and mat_name in existing_mat_names:
             mat_doc = frappe.get_doc("WF Work Material Entry", mat_name)
             kept_mat_names.add(mat_name)

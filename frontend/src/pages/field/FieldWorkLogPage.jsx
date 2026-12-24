@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Plus,
   Trash2,
@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { localDate } from '@/lib/utils';
+import { readImage } from '@/lib/image';
 import {
   Badge,
   Button,
@@ -26,15 +28,15 @@ import {
   EmptyState,
   FormField,
   Input,
+  Lightbox,
   Select,
   Skeleton,
   StatusBadge,
   Textarea,
 } from '@/components/ui';
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
+// Items a supervisor has decided on can no longer be edited
+const REVIEWED = ['Approved', 'Rejected'];
 
 function newEmptyMeasurement() {
   return {
@@ -75,21 +77,12 @@ function newEmptyMaterial(defaultMat = '', defaultCost = 0) {
   };
 }
 
-function readImageAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Failed to read image file'));
-    reader.readAsDataURL(file);
-  });
-}
-
 function PhotoUploadTile({ label, value, disabled, onChange, onPreview }) {
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const dataUrl = await readImageAsDataUrl(file);
+      const dataUrl = await readImage(file);
       onChange(dataUrl);
     } catch (err) {
       toast.error(err.message || 'Could not load image');
@@ -101,7 +94,7 @@ function PhotoUploadTile({ label, value, disabled, onChange, onPreview }) {
   return (
     <div className="border border-slate-200 rounded-xl p-2.5 bg-slate-50/70 flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</span>
+        <span className="text-[11px] font-semibold text-slate-500">{label}</span>
         {value && !disabled && (
           <button
             type="button"
@@ -120,7 +113,7 @@ function PhotoUploadTile({ label, value, disabled, onChange, onPreview }) {
           className="relative group h-24 w-full rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer"
         >
           <img src={value} alt={label} className="h-full w-full object-cover" />
-          <span className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/25 transition-colors flex items-center justify-center">
+          <span className="absolute inset-0 bg-ink/0 group-hover:bg-ink/25 transition-colors flex items-center justify-center">
             <ImageIcon className="h-5 w-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
           </span>
         </button>
@@ -140,7 +133,7 @@ function PhotoUploadTile({ label, value, disabled, onChange, onPreview }) {
 }
 
 export function FieldWorkLogPage() {
-  const [workDate, setWorkDate] = useState(todayIso());
+  const [workDate, setWorkDate] = useState(() => localDate());
   const [selectedSite, setSelectedSite] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -205,16 +198,36 @@ export function FieldWorkLogPage() {
   );
 
   useEffect(() => {
-    loadContext(workDate, '');
-  }, [workDate, loadContext]);
+    loadContext(localDate(), '');
+  }, [loadContext]);
+
+  // What the form held when it was last loaded or saved, to notice unsaved work
+  const formState = () => JSON.stringify([remarks, activityLines, materialEntries]);
+  const savedStateRef = useRef('');
+  useEffect(() => {
+    savedStateRef.current = formState();
+    // eslint-disable-next-line
+  }, [ctx]);
+
+  const openLog = (nextDate, nextSite) => {
+    if (!nextDate) return;
+    if (
+      savedStateRef.current !== formState() &&
+      !window.confirm('This log has changes you have not saved. Leave without saving?')
+    ) {
+      return;
+    }
+    setWorkDate(nextDate);
+    setSelectedSite(nextSite);
+    loadContext(nextDate, nextSite);
+  };
 
   const isEditable = !logName || logStatus === 'Draft' || logStatus === 'Correction Required';
 
   const siteWorkOrders = useMemo(() => {
     const all = ctx?.work_orders || [];
     if (!selectedSite) return all;
-    const filtered = all.filter((w) => w.site === selectedSite);
-    return filtered.length > 0 ? filtered : all;
+    return all.filter((w) => w.site === selectedSite);
   }, [ctx?.work_orders, selectedSite]);
 
   const activityMap = useMemo(() => {
@@ -372,15 +385,15 @@ export function FieldWorkLogPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 pb-28">
+    <div className="max-w-4xl mx-auto space-y-5 pb-24">
       {/* Header & Site Selector */}
       <Card>
         <CardContent className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900">Daily Work Log</h1>
+              <h1 className="page-title">Daily Work Log</h1>
               <p className="text-xs sm:text-sm text-slate-500">
-                Log point-to-point work measurements, progress photos, and material consumption.
+                Measurements, photos and materials for one site and day
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -394,19 +407,16 @@ export function FieldWorkLogPage() {
               <Input
                 type="date"
                 value={workDate}
-                onChange={(e) => setWorkDate(e.target.value)}
+                max={localDate()}
+                onChange={(e) => openLog(e.target.value, selectedSite)}
               />
             </FormField>
             <FormField label="Project Site">
               <Select
                 value={selectedSite}
-                disabled={!isEditable}
-                onChange={(e) => {
-                  setSelectedSite(e.target.value);
-                  if (!logName) loadContext(workDate, e.target.value);
-                }}
+                onChange={(e) => openLog(workDate, e.target.value)}
               >
-                <option value="">Select Project Site</option>
+                {!selectedSite && <option value="">Select a site</option>}
                 {(ctx?.assigned_sites || []).map((s) => (
                   <option key={s.name} value={s.name}>
                     {s.site_name}
@@ -470,7 +480,7 @@ export function FieldWorkLogPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Wrench className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+            <h2 className="text-base font-bold text-slate-900">
               Work Activities ({activityLines.length})
             </h2>
           </div>
@@ -509,6 +519,7 @@ export function FieldWorkLogPage() {
           </Card>
         ) : (
           activityLines.map((line, lineIdx) => {
+            const locked = !isEditable || REVIEWED.includes(line.review_status);
             const lineTotal = (line.measurements || []).reduce(
               (acc, m) => acc + Number(m.quantity || 0),
               0
@@ -533,7 +544,7 @@ export function FieldWorkLogPage() {
                         {lineTotal.toFixed(2)} {line.unit_of_measure || 'Units'}
                       </span>
                     </Badge>
-                    {isEditable && activityLines.length > 1 && (
+                    {!locked && activityLines.length > 1 && (
                       <button
                         type="button"
                         onClick={() =>
@@ -559,7 +570,7 @@ export function FieldWorkLogPage() {
                     <FormField label="Work Order" required>
                       <Select
                         value={line.work_order}
-                        disabled={!isEditable}
+                        disabled={locked}
                         onChange={(e) => {
                           const wo = siteWorkOrders.find((w) => w.name === e.target.value);
                           const act = wo?.activity ? activityMap[wo.activity] : null;
@@ -570,7 +581,9 @@ export function FieldWorkLogPage() {
                           });
                         }}
                       >
-                        <option value="">Select Work Order</option>
+                        <option value="">
+                          {siteWorkOrders.length ? 'Select Work Order' : 'No open work orders at this site'}
+                        </option>
                         {siteWorkOrders.map((w) => (
                           <option key={w.name} value={w.name}>
                             {w.work_order_title} ({w.name})
@@ -582,7 +595,7 @@ export function FieldWorkLogPage() {
                     <FormField label="Activity" required>
                       <Select
                         value={line.activity}
-                        disabled={!isEditable}
+                        disabled={locked}
                         onChange={(e) => {
                           const act = activityMap[e.target.value];
                           updateLine(line._key, {
@@ -607,7 +620,7 @@ export function FieldWorkLogPage() {
                       <span className="text-xs font-semibold text-slate-700">
                         Point-to-Point Measurements
                       </span>
-                      {isEditable && (
+                      {!locked && (
                         <button
                           type="button"
                           onClick={() => addMeasurement(line._key)}
@@ -625,21 +638,21 @@ export function FieldWorkLogPage() {
                           key={m._key}
                           className="grid grid-cols-12 gap-2 items-center bg-slate-50 border border-slate-200 rounded-lg p-2"
                         >
-                          <div className="col-span-5 sm:col-span-4">
+                          <div className="col-span-6 sm:col-span-4">
                             <Input
-                              placeholder="Start Point (e.g. Pole 1)"
+                              placeholder="From (Pole 1)"
                               value={m.start_point}
-                              disabled={!isEditable}
+                              disabled={locked}
                               onChange={(e) =>
                                 updateMeasurement(line._key, m._key, { start_point: e.target.value })
                               }
                             />
                           </div>
-                          <div className="col-span-5 sm:col-span-4">
+                          <div className="col-span-6 sm:col-span-4">
                             <Input
-                              placeholder="End Point (e.g. Pole 2)"
+                              placeholder="To (Pole 2)"
                               value={m.end_point}
-                              disabled={!isEditable}
+                              disabled={locked}
                               onChange={(e) =>
                                 updateMeasurement(line._key, m._key, { end_point: e.target.value })
                               }
@@ -653,14 +666,14 @@ export function FieldWorkLogPage() {
                               className="font-mono-num"
                               placeholder={`Qty (${line.unit_of_measure || 'Units'})`}
                               value={m.quantity}
-                              disabled={!isEditable}
+                              disabled={locked}
                               onChange={(e) =>
                                 updateMeasurement(line._key, m._key, { quantity: e.target.value })
                               }
                             />
                           </div>
                           <div className="col-span-2 sm:col-span-1 flex justify-end">
-                            {isEditable && (
+                            {!locked && (
                               <button
                                 type="button"
                                 onClick={() => removeMeasurement(line._key, m._key)}
@@ -681,21 +694,21 @@ export function FieldWorkLogPage() {
                     <PhotoUploadTile
                       label="Start Photo"
                       value={line.start_photo}
-                      disabled={!isEditable}
+                      disabled={locked}
                       onChange={(val) => updateLine(line._key, { start_photo: val })}
                       onPreview={setPreviewImage}
                     />
                     <PhotoUploadTile
                       label="Progress Photo"
                       value={line.progress_photo}
-                      disabled={!isEditable}
+                      disabled={locked}
                       onChange={(val) => updateLine(line._key, { progress_photo: val })}
                       onPreview={setPreviewImage}
                     />
                     <PhotoUploadTile
                       label="End Photo"
                       value={line.end_photo}
-                      disabled={!isEditable}
+                      disabled={locked}
                       onChange={(val) => updateLine(line._key, { end_photo: val })}
                       onPreview={setPreviewImage}
                     />
@@ -712,7 +725,7 @@ export function FieldWorkLogPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Package className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+            <h2 className="text-base font-bold text-slate-900">
               Materials & Local Purchases ({materialEntries.length})
             </h2>
           </div>
@@ -737,6 +750,7 @@ export function FieldWorkLogPage() {
         ) : (
           <div className="space-y-3">
             {materialEntries.map((mat, idx) => {
+              const locked = !isEditable || REVIEWED.includes(mat.review_status);
               const matMeta = materialMap[mat.material];
               const rowTotal = Number(mat.quantity || 0) * Number(mat.unit_cost || 0);
               const isHighValue = rowTotal >= 5000;
@@ -760,7 +774,7 @@ export function FieldWorkLogPage() {
                         <span className="text-sm font-bold font-mono-num text-slate-900">
                           &#8377;{rowTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
-                        {isEditable && (
+                        {!locked && (
                           <button
                             type="button"
                             onClick={() =>
@@ -788,7 +802,7 @@ export function FieldWorkLogPage() {
                             <button
                               key={type}
                               type="button"
-                              disabled={!isEditable}
+                              disabled={locked}
                               onClick={() => {
                                 const isClient = (mat.stock_ownership || 'Company Owned') === 'Client Supplied';
                                 const nextCost =
@@ -821,7 +835,7 @@ export function FieldWorkLogPage() {
                                 <button
                                   key={src.value}
                                   type="button"
-                                  disabled={!isEditable}
+                                  disabled={locked}
                                   onClick={() => {
                                     const nextCost =
                                       src.value === 'Client Supplied'
@@ -836,7 +850,7 @@ export function FieldWorkLogPage() {
                                     active
                                       ? src.value === 'Client Supplied'
                                         ? 'bg-amber-600 text-white shadow-xs'
-                                        : 'bg-slate-800 text-white shadow-xs'
+                                        : 'bg-ink text-white shadow-xs'
                                       : 'text-slate-600 hover:text-slate-900'
                                   }`}
                                 >
@@ -878,12 +892,15 @@ export function FieldWorkLogPage() {
                         <FormField label="Material" required>
                           <Select
                             value={mat.material}
-                            disabled={!isEditable}
+                            disabled={locked}
                             onChange={(e) => {
                               const selected = materialMap[e.target.value];
                               updateMaterial(mat._key, {
                                 material: e.target.value,
-                                unit_cost: selected?.standard_unit_cost ?? mat.unit_cost,
+                                unit_cost:
+                                  mat.usage_type === 'Site Stock' && mat.stock_ownership === 'Client Supplied'
+                                    ? 0
+                                    : (selected?.standard_unit_cost ?? mat.unit_cost),
                               });
                             }}
                           >
@@ -903,7 +920,7 @@ export function FieldWorkLogPage() {
                           min="0"
                           className="font-mono-num"
                           value={mat.quantity}
-                          disabled={!isEditable}
+                          disabled={locked}
                           onChange={(e) => updateMaterial(mat._key, { quantity: e.target.value })}
                         />
                       </FormField>
@@ -914,7 +931,7 @@ export function FieldWorkLogPage() {
                           min="0"
                           className="font-mono-num"
                           value={mat.unit_cost}
-                          disabled={!isEditable}
+                          disabled={locked}
                           onChange={(e) => updateMaterial(mat._key, { unit_cost: e.target.value })}
                         />
                       </FormField>
@@ -930,7 +947,7 @@ export function FieldWorkLogPage() {
                           <PhotoUploadTile
                             label="Bill / Receipt"
                             value={mat.bill_photo}
-                            disabled={!isEditable}
+                            disabled={locked}
                             onChange={(val) => updateMaterial(mat._key, { bill_photo: val })}
                             onPreview={setPreviewImage}
                           />
@@ -961,10 +978,10 @@ export function FieldWorkLogPage() {
       </Card>
 
       {/* Sticky Bottom Action Bar */}
-      <div className="fixed bottom-16 lg:bottom-0 left-0 right-0 lg:left-64 z-20 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-3">
+      <div className="fixed bottom-[5.5rem] lg:bottom-0 inset-x-3 lg:inset-x-0 lg:left-[var(--sidebar-w)] z-20 bg-surface/95 backdrop-blur-md border lg:border-0 lg:border-t border-slate-200 rounded-2xl lg:rounded-none shadow-lift lg:shadow-none px-4 py-3">
         <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-slate-600">
-            <span>Material Spend: </span>
+            <span>Material </span>
             <strong className="font-mono-num text-slate-900">
               &#8377;{totalMaterialCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </strong>
@@ -977,7 +994,7 @@ export function FieldWorkLogPage() {
                 loading={saving}
                 onClick={() => handleSave(false)}
               >
-                Save Draft
+                Save draft
               </Button>
               <Button
                 variant="primary"
@@ -985,36 +1002,19 @@ export function FieldWorkLogPage() {
                 loading={saving}
                 onClick={() => handleSave(true)}
               >
-                Submit for Verification
+                Submit
               </Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
+            <div className="flex items-center gap-2 text-sm font-medium text-slate-600">
               <CheckCircle2 className="h-4 w-4" />
-              <span>Log is {logStatus} and locked for review.</span>
+              <span>{logStatus}. No more changes can be made.</span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Image Lightbox Modal */}
-      {previewImage && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/80 flex items-center justify-center p-4"
-          onClick={() => setPreviewImage('')}
-        >
-          <div className="relative max-w-2xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setPreviewImage('')}
-              className="absolute top-3 right-3 p-1.5 rounded-full bg-slate-900/70 text-white hover:bg-slate-900"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <img src={previewImage} alt="Preview" className="w-full max-h-[80vh] object-contain bg-slate-950" />
-          </div>
-        </div>
-      )}
+      <Lightbox src={previewImage} onClose={() => setPreviewImage('')} />
     </div>
   );
 }

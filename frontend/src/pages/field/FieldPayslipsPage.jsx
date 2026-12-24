@@ -28,7 +28,7 @@ export function FieldPayslipsPage() {
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
       <div>
-        <h1 className="text-xl font-bold text-slate-900 tracking-tight">My Payslips</h1>
+        <h1 className="page-title">My Payslips</h1>
         <p className="text-sm text-slate-500 mt-1">
           Approved &amp; paid wage statements with local purchase reimbursements
         </p>

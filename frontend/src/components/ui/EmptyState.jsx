@@ -3,21 +3,26 @@ import { Inbox } from 'lucide-react';
 import { Button } from './Button';
 
 export function EmptyState({
-  icon = Inbox,
+  icon,
   title = 'No records found',
   description = 'Get started by creating a new record.',
   actionLabel,
   onAction,
+  action,
 }) {
+  const Icon = icon || Inbox;
   return (
     <div className="flex flex-col items-center justify-center py-14 px-6 text-center">
-      <div className="h-12 w-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mb-4">
-        {React.createElement(icon, { className: 'h-6 w-6' })}
+      <div className="relative h-16 w-16 mb-5 flex items-center justify-center text-indigo-600">
+        <span className="absolute inset-0 rounded-full border border-dashed border-indigo-300" />
+        <span className="absolute inset-2 rounded-full bg-indigo-50" />
+        <Icon className="relative h-6 w-6" />
       </div>
-      <h4 className="text-sm font-semibold text-slate-900">{title}</h4>
-      <p className="text-xs text-slate-500 mt-1 max-w-sm">{description}</p>
+      <h4 className="text-base font-bold text-slate-900">{title}</h4>
+      <p className="text-sm text-slate-500 mt-1.5 max-w-sm">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
       {actionLabel && onAction && (
-        <Button onClick={onAction} size="sm" className="mt-4">
+        <Button onClick={onAction} className="mt-5">
           {actionLabel}
         </Button>
       )}

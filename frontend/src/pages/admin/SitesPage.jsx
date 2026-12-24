@@ -176,7 +176,7 @@ export function SitesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Project Sites</h1>
+          <h1 className="page-title">Project Sites</h1>
           <p className="text-sm text-slate-500">
             Configure physical work sites, GPS coordinates, geofence radii, and assigned supervisors.
           </p>

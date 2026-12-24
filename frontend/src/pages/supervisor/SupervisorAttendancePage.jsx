@@ -6,28 +6,27 @@ import {
   Clock,
   Image as ImageIcon,
   ShieldAlert,
-  X,
+  LogOut,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { localDate } from '@/lib/utils';
 import {
   Badge,
   Button,
   DataTable,
   EmployeeAvatar,
   FormField,
+  Input,
   KpiCardSkeleton,
+  Lightbox,
   SlideOverDrawer,
   StatCard,
   Textarea,
 } from '@/components/ui';
 
-function todayIso() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export function SupervisorAttendancePage() {
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(() => localDate());
   const [filterMode, setFilterMode] = useState('all');
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState({});
@@ -36,6 +35,8 @@ export function SupervisorAttendancePage() {
   const [remarks, setRemarks] = useState('');
   const [saving, setSaving] = useState(false);
   const [previewImage, setPreviewImage] = useState('');
+  const [closing, setClosing] = useState(null); // open shift being closed for an employee
+  const [closeTime, setCloseTime] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -79,6 +80,34 @@ export function SupervisorAttendancePage() {
       await loadData();
     } catch (err) {
       toast.error(err.message || 'Failed to save review');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openCloseShift = (row) => {
+    setClosing(row);
+    setCloseTime('');
+    setRemarks('');
+  };
+
+  const handleCloseShift = async () => {
+    if (!closeTime || !remarks.trim()) {
+      toast.error('Enter the check-out time and a reason.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await callMethod('workforce_management.api.attendance.close_open_shift', {
+        attendance_name: closing.name,
+        check_out_time: `${closeTime.replace('T', ' ')}:00`,
+        remarks: remarks.trim(),
+      });
+      toast.success(`Shift closed at ${res.total_working_hours} hours.`);
+      setClosing(null);
+      await loadData();
+    } catch (err) {
+      toast.error(err.message || 'Could not close the shift');
     } finally {
       setSaving(false);
     }
@@ -183,6 +212,11 @@ export function SupervisorAttendancePage() {
               Review
             </Button>
           ) : null}
+          {!row.check_out_time && (
+            <Button size="sm" variant="ghost" icon={LogOut} onClick={() => openCloseShift(row)}>
+              Close shift
+            </Button>
+          )}
         </div>
       ),
     },
@@ -193,24 +227,25 @@ export function SupervisorAttendancePage() {
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Team Attendance & Geofence Review</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Inspect daily field check-ins and approve or reject out-of-radius exceptions
+          <h1 className="page-title">Team Attendance</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Who is on site, and the check-ins outside a boundary that need your decision
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <input
+          <Input
             type="date"
+            aria-label="Date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-mono-num text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4F46E5]"
+            className="w-44"
           />
-          <div className="inline-flex p-1 rounded-lg bg-slate-100 border border-slate-200">
+          <div className="inline-flex p-1 rounded-xl bg-slate-200/60">
             <button
               type="button"
               onClick={() => setFilterMode('all')}
-              className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+              className={`px-3.5 h-8 rounded-lg text-xs font-semibold cursor-pointer ${
                 filterMode === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
               }`}
             >
@@ -219,11 +254,11 @@ export function SupervisorAttendancePage() {
             <button
               type="button"
               onClick={() => setFilterMode('flagged')}
-              className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+              className={`px-3.5 h-8 rounded-lg text-xs font-semibold cursor-pointer ${
                 filterMode === 'flagged' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600'
               }`}
             >
-              Flagged Only ({summary.flagged_count || 0})
+              Flagged ({summary.flagged_count || 0})
             </button>
           </div>
         </div>
@@ -269,7 +304,7 @@ export function SupervisorAttendancePage() {
         searchPlaceholder="Search employee or site..."
         searchKeys={['employee_name', 'employee_code', 'site_name']}
         emptyTitle="No attendance records for this date"
-        emptyDescription="Select another date or switch between All and Flagged Only."
+        emptyDescription="Select another date or switch between All and Flagged."
       />
 
       {/* Supervisor Override Slide-Over Drawer */}
@@ -317,11 +352,11 @@ export function SupervisorAttendancePage() {
               <Button
                 type="button"
                 loading={saving}
+                icon={CheckCircle2}
                 onClick={() => handleReview('Approved')}
                 className="flex-1"
               >
-                <CheckCircle2 className="h-4 w-4 mr-1.5" />
-                Approve Override
+                Approve
               </Button>
               <Button
                 type="button"
@@ -337,24 +372,51 @@ export function SupervisorAttendancePage() {
         )}
       </SlideOverDrawer>
 
-      {/* Selfie Preview Modal */}
-      {previewImage && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70"
-          onClick={() => setPreviewImage('')}
-        >
-          <div className="relative max-w-lg w-full bg-white rounded-2xl p-3" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={() => setPreviewImage('')}
-              className="absolute top-4 right-4 h-8 w-8 rounded-full bg-slate-900/80 text-white flex items-center justify-center cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <img src={previewImage} alt="Attendance selfie" className="w-full rounded-xl max-h-[75vh] object-contain" />
+      <SlideOverDrawer
+        open={Boolean(closing)}
+        onClose={() => setClosing(null)}
+        title="Close shift"
+        description={closing ? `${closing.employee_name} did not check out` : ''}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setClosing(null)}>
+              Cancel
+            </Button>
+            <Button loading={saving} onClick={handleCloseShift}>
+              Close shift
+            </Button>
+          </>
+        }
+      >
+        {closing && (
+          <div className="space-y-5">
+            <p className="text-sm text-slate-600">
+              Checked in at {closing.site_name || closing.site} on{' '}
+              <span className="font-semibold text-slate-900 font-mono-num">
+                {String(closing.check_in_time || '').slice(0, 16)}
+              </span>
+              . The hours you confirm here count towards pay.
+            </p>
+            <FormField label="Check-out time" required>
+              <Input
+                type="datetime-local"
+                value={closeTime}
+                min={String(closing.check_in_time || '').slice(0, 16).replace(' ', 'T')}
+                onChange={(e) => setCloseTime(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Reason" required hint="Kept with the attendance record">
+              <Textarea
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Phone battery died. Left site with the crew at 18:00."
+              />
+            </FormField>
           </div>
-        </div>
-      )}
+        )}
+      </SlideOverDrawer>
+
+      <Lightbox src={previewImage} alt="Check-in selfie" onClose={() => setPreviewImage('')} />
     </div>
   );
 }

@@ -1,10 +1,13 @@
 import re
 import secrets
 import frappe
+from frappe.auth import LoginAttemptTracker
 from frappe.utils.password import check_password
 
 TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60
 TOKEN_HEADER = "X-Workforce-Token"
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_LOCK_SECONDS = 5 * 60
 
 
 def _normalize_mobile(mobile_number):
@@ -104,7 +107,22 @@ def wf_login(usr=None, pwd=None, email=None, password=None):
     if not user_name or not frappe.db.get_value("User", user_name, "enabled"):
         frappe.throw("Invalid login credentials.", frappe.AuthenticationError)
 
-    check_password(user_name, secret)
+    tracker = LoginAttemptTracker(
+        key=f"workforce:{user_name}",
+        max_consecutive_login_attempts=MAX_LOGIN_ATTEMPTS,
+        lock_interval=LOGIN_LOCK_SECONDS,
+    )
+    if not tracker.is_user_allowed():
+        frappe.throw(
+            "Too many failed sign-in attempts. Please try again in a few minutes.",
+            frappe.AuthenticationError,
+        )
+    try:
+        check_password(user_name, secret)
+    except frappe.AuthenticationError:
+        tracker.add_failure_attempt()
+        frappe.throw("Invalid login credentials.", frappe.AuthenticationError)
+    tracker.add_success_attempt()
 
     token = _issue_workforce_token(user_name)
     ctx = _build_user_context(user_name)

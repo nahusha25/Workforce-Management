@@ -28,3 +28,16 @@ export function formatCoords(lat, lng) {
   if (lat === null || lat === undefined || lng === null || lng === undefined) return '—';
   return `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`;
 }
+
+/** YYYY-MM-DD in the user's own timezone. toISOString() is UTC, which is yesterday in India before 05:30. */
+export function localDate(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** Local date a number of days from today; negative goes back. */
+export function localDateOffset(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+}

@@ -3,6 +3,8 @@ export { Card, CardHeader, CardTitle, CardDescription, CardContent } from './Car
 export { Badge, StatusBadge } from './Badge';
 export { Skeleton, TableSkeleton, CardSkeleton, KpiCardSkeleton, CardListSkeleton } from './Skeleton';
 export { EmptyState } from './EmptyState';
+export { Lightbox } from './Lightbox';
+export { Modal, ConfirmDialog } from './Modal';
 export { SlideOverDrawer } from './SlideOverDrawer';
 export { DataTable } from './DataTable';
 export { StatCard } from './StatCard';

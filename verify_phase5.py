@@ -180,14 +180,14 @@ def run_verification():
         paid_detail = payroll.mark_payroll_run_paid(run_name)
         assert paid_detail["run"]["status"] == "Paid"
         csv_res = payroll.export_payroll_csv(run_name)
-        assert "2700" in csv_res["csv_content"]
+        assert "2600" in csv_res["csv_content"]
         print("[PASS] Payroll approve, mark paid & CSV export")
 
         # Field Employee get_my_payslips
         frappe.set_user(user.name)
         my_ps = payroll.get_my_payslips()
         assert len(my_ps["payslips"]) == 1
-        assert my_ps["payslips"][0]["net_pay"] == 2700.0
+        assert my_ps["payslips"][0]["net_pay"] == 2600.0
         assert len(my_ps["payslips"][0]["reimbursement_items"]) == 1
         frappe.set_user("Administrator")
         print("[PASS] Field employee get_my_payslips() returns Paid payslip & reimbursement items")

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { readImage } from '@/lib/image';
 import { formatINR } from '@/lib/utils';
 import {
   Badge,
@@ -55,15 +56,6 @@ const EMPTY_ASSET_FORM = {
   asset_photo: '',
   notes: '',
 };
-
-function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
 
 export function AssetsPage() {
   const [loading, setLoading] = useState(true);
@@ -338,7 +330,7 @@ export function AssetsPage() {
               <UserCheck className="h-3.5 w-3.5 text-indigo-600" /> Issue
             </Button>
           )}
-          {(r.current_status === 'Assigned' || r.current_status === 'Under Maintenance') && (
+          {(['Assigned', 'Under Maintenance'].includes(r.current_status) || r.assigned_employee) && (
             <Button variant="ghost" size="sm" className="whitespace-nowrap" onClick={() => openReturn(r)}>
               <RotateCcw className="h-3.5 w-3.5 text-emerald-600" /> Return
             </Button>
@@ -362,7 +354,7 @@ export function AssetsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Physical Assets & Tools</h1>
+          <h1 className="page-title">Physical Assets & Tools</h1>
           <p className="text-sm text-slate-500 mt-0.5">
             Track tools, machinery, custody handoffs, warehouse/site allocation, and maintenance history.
           </p>
@@ -376,7 +368,7 @@ export function AssetsPage() {
       {loading && assets.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard label="Total Assets" value={summary.total || 0} icon={Hammer} tone="indigo" />
           <StatCard label="Available" value={summary.available || 0} icon={CheckCircle2} tone="emerald" />
           <StatCard
@@ -555,7 +547,7 @@ export function AssetsPage() {
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
-                  const dataUrl = await readFileAsDataUrl(file);
+                  const dataUrl = await readImage(file);
                   setAssetForm((f) => ({ ...f, asset_photo: dataUrl }));
                 }
               }}
@@ -670,7 +662,7 @@ export function AssetsPage() {
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
-                  const dataUrl = await readFileAsDataUrl(file);
+                  const dataUrl = await readImage(file);
                   setReturnForm((f) => ({ ...f, photo: dataUrl }));
                 }
               }}
@@ -734,7 +726,7 @@ export function AssetsPage() {
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
-                  const dataUrl = await readFileAsDataUrl(file);
+                  const dataUrl = await readImage(file);
                   setActionForm((f) => ({ ...f, photo: dataUrl }));
                 }
               }}
