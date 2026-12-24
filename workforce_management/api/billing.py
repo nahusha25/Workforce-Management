@@ -98,6 +98,24 @@ def _compute_billable_items(client, project, billing_start, billing_end, project
     }
 
 
+def _lock_unbilled_lines(line_names):
+    """Lock the lines until this transaction ends, and stop if another request billed or changed one first."""
+    # A locking read sees the latest committed rows, even if they changed after the lines were selected.
+    rows = frappe.db.sql(
+        """
+        SELECT billed_invoice, review_status
+        FROM `tabWF Work Activity Line`
+        WHERE name IN %s
+        ORDER BY name
+        FOR UPDATE
+        """,
+        (tuple(line_names),),
+        as_dict=True,
+    )
+    if len(rows) != len(line_names) or any(r.billed_invoice or r.review_status != "Approved" for r in rows):
+        frappe.throw("Some of this work was just invoiced or changed by someone else. Preview the billing again.")
+
+
 @frappe.whitelist()
 def preview_client_billing(client, project, billing_start, billing_end, project_site=None):
     _require_finance_access()
@@ -122,6 +140,9 @@ def create_client_invoice(payload):
     if not preview["items"]:
         frappe.throw("No unbilled verified work lines found for the selected project and date range.")
 
+    source_line_ids = [line for item in preview["items"] for line in item["source_lines"]]
+    _lock_unbilled_lines(source_line_ids)
+
     inv = frappe.new_doc("WF Client Invoice")
     inv.client = client
     inv.project = project
@@ -134,7 +155,6 @@ def create_client_invoice(payload):
     inv.status = "Draft"
     inv.notes = notes
 
-    source_line_ids = []
     for item in preview["items"]:
         inv.append(
             "items",
@@ -148,19 +168,17 @@ def create_client_invoice(payload):
                 "source_lines_json": json.dumps(item["source_lines"]),
             },
         )
-        source_line_ids.extend(item["source_lines"])
 
     inv.insert(ignore_permissions=True)
 
-    if source_line_ids:
-        frappe.db.sql(
-            """
-            UPDATE `tabWF Work Activity Line`
-            SET billed_invoice = %s
-            WHERE name IN %s
-            """,
-            (inv.name, tuple(source_line_ids)),
-        )
+    frappe.db.sql(
+        """
+        UPDATE `tabWF Work Activity Line`
+        SET billed_invoice = %s
+        WHERE name IN %s
+        """,
+        (inv.name, tuple(source_line_ids)),
+    )
 
     frappe.db.commit()
     return get_client_invoice_detail(inv.name)

@@ -300,7 +300,8 @@ def review_work_item(item_type, item_name, action, remarks=""):
     if not item_name or not frappe.db.exists(doctype, item_name):
         frappe.throw(f"{doctype} '{item_name}' not found.", frappe.DoesNotExistError)
 
-    item_doc = frappe.get_doc(doctype, item_name)
+    # Locked so an invoice made meanwhile can't have its link overwritten when this item is saved.
+    item_doc = frappe.get_doc(doctype, item_name, for_update=True)
     log_doc = frappe.get_doc("WF Daily Work Log", item_doc.daily_work_log)
 
     if log_doc.status == "Draft":
