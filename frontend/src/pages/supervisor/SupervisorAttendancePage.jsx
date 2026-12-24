@@ -22,6 +22,8 @@ import {
   Lightbox,
   SlideOverDrawer,
   StatCard,
+  StatGroup,
+  Tabs,
   Textarea,
 } from '@/components/ui';
 
@@ -241,26 +243,6 @@ export function SupervisorAttendancePage() {
             onChange={(e) => setDate(e.target.value)}
             className="w-44"
           />
-          <div className="inline-flex p-1 rounded-xl bg-slate-200/60">
-            <button
-              type="button"
-              onClick={() => setFilterMode('all')}
-              className={`px-3.5 h-8 rounded-lg text-xs font-semibold cursor-pointer ${
-                filterMode === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              All ({summary.total_present || 0})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMode('flagged')}
-              className={`px-3.5 h-8 rounded-lg text-xs font-semibold cursor-pointer ${
-                filterMode === 'flagged' ? 'bg-white text-amber-700 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              Flagged ({summary.flagged_count || 0})
-            </button>
-          </div>
         </div>
       </div>
 
@@ -268,7 +250,7 @@ export function SupervisorAttendancePage() {
       {loading && records.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatGroup>
           <StatCard
             label="Total Present"
             value={summary.total_present ?? 0}
@@ -293,18 +275,29 @@ export function SupervisorAttendancePage() {
             icon={ShieldAlert}
             tone="rose"
           />
-        </div>
+        </StatGroup>
       )}
 
       {/* Table */}
       <DataTable
+        tabs={
+          <Tabs
+            label="Show"
+            value={filterMode}
+            onChange={setFilterMode}
+            items={[
+              { value: 'all', label: 'Everyone', count: summary.total_present || 0 },
+              { value: 'flagged', label: 'Outside the boundary', count: summary.flagged_count || 0 },
+            ]}
+          />
+        }
         columns={columns}
         data={records}
         loading={loading}
         searchPlaceholder="Search employee or site..."
         searchKeys={['employee_name', 'employee_code', 'site_name']}
-        emptyTitle="No attendance records for this date"
-        emptyDescription="Select another date or switch between All and Flagged."
+        emptyTitle="Nobody checked in on this date"
+        emptyDescription="Pick another date to see who was on site."
       />
 
       {/* Supervisor Override Slide-Over Drawer */}

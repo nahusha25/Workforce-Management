@@ -1,3 +1,4 @@
+import re
 import secrets
 import frappe
 from frappe.rate_limiter import rate_limit
@@ -26,8 +27,9 @@ def login_with_email(email, password):
 @rate_limit(key="mobile_number", limit=20, seconds=10 * 60)
 def request_mobile_otp(mobile_number):
     mobile = _normalize_mobile(mobile_number)
-    if not mobile or len(mobile) < 7:
-        frappe.throw("Please enter a valid mobile number.")
+    # Ten digits, with or without India's +91 or a leading 0
+    if not re.fullmatch(r"(?:\+?91|0)?[0-9]{10}", mobile):
+        frappe.throw("Enter a valid 10-digit mobile number.")
 
     emp = _find_employee_by_mobile(mobile)
     if not emp:

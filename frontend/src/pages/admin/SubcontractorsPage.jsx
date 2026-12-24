@@ -147,7 +147,7 @@ export function SubcontractorsPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit">
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -156,6 +156,7 @@ export function SubcontractorsPage() {
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
             title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -170,7 +171,7 @@ export function SubcontractorsPage() {
         <div>
           <h1 className="page-title">Subcontractors</h1>
           <p className="text-sm text-slate-500">
-            Manage manpower vendor companies, GSTIN, payout bank/UPI details, and linked contract workers.
+            Companies that supply contract workers, and how they are paid.
           </p>
         </div>
         <Button onClick={openNew}>

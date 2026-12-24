@@ -7,6 +7,7 @@ export { Lightbox } from './Lightbox';
 export { Modal, ConfirmDialog } from './Modal';
 export { SlideOverDrawer } from './SlideOverDrawer';
 export { DataTable } from './DataTable';
-export { StatCard } from './StatCard';
+export { StatCard, StatGroup } from './StatCard';
+export { Tabs } from './Tabs';
 export { EmployeeAvatar } from './EmployeeAvatar';
 export { FormField, Input, Select, Textarea } from './FormField';

@@ -102,6 +102,7 @@ export function MaterialsPage() {
     },
     {
       key: 'material_name',
+      mobile: 'title',
       header: 'Material Name',
       render: (r) => <span className="font-semibold text-slate-900">{r.material_name}</span>,
     },
@@ -128,7 +129,7 @@ export function MaterialsPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -136,6 +137,8 @@ export function MaterialsPage() {
             size="icon"
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
+            title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -149,7 +152,7 @@ export function MaterialsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Materials Catalogue</h1>
-          <p className="text-sm text-slate-500">Manage consumable materials, categories, UOMs, and standard unit costs.</p>
+          <p className="text-sm text-slate-500">Materials used on site and their standard cost.</p>
         </div>
         <Button onClick={openNew}>
           <Plus className="h-4 w-4" />

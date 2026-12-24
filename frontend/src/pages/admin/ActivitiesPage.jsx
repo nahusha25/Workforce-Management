@@ -124,7 +124,7 @@ export function ActivitiesPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -132,6 +132,8 @@ export function ActivitiesPage() {
             size="icon"
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
+            title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -145,7 +147,7 @@ export function ActivitiesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Activities & Rates</h1>
-          <p className="text-sm text-slate-500">Define billable work activities, units of measure, and standard rates.</p>
+          <p className="text-sm text-slate-500">The work you bill for, and the rate for each unit.</p>
         </div>
         <Button onClick={openNew}>
           <Plus className="h-4 w-4" />

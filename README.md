@@ -28,7 +28,7 @@ Built with Frappe Framework v16 and React for construction, telecom and infrastr
 
 ## A problem worth explaining: billing work only once
 
-Each approved work line stores the invoice it was billed on. Only lines without an invoice can be billed, so the same work can't appear on two invoices. Cancelling an invoice clears the link and makes the lines billable again. An invoice with recorded payments can't be cancelled.
+Each approved work line stores the invoice it was billed on. Only lines without an invoice can be billed, so the same work can't appear on two invoices. The lines are locked while an invoice is created, so if two people bill the same work at once, one gets the invoice and the other is asked to preview again. Cancelling an invoice clears the link and makes the lines billable again. An invoice with recorded payments can't be cancelled.
 
 See [`workforce_management/api/billing.py`](workforce_management/api/billing.py).
 
@@ -80,7 +80,7 @@ Then open `/workforce` on your site. Browsers only share GPS location over `http
 
 ## Before using it in production
 
-Mobile OTP login is for **demos only**. It shows the code on screen instead of sending an SMS. Anyone who knows a registered mobile number can sign in as that person. Connect an SMS provider, and stop returning the code to the browser, before putting the app online.
+Mobile OTP login is for **demos only**. It shows the code on screen instead of sending an SMS. Anyone who knows a registered mobile number can sign in as that person. Connect an SMS provider, and stop returning the code to the browser, before putting the app online. The buttons that fill a demo number appear only on `localhost`.
 
 ## Checks
 
@@ -89,6 +89,9 @@ Run these on a test site only:
 ```bash
 # Pay, stock, approval and access rules. Rolls back its data.
 bench --site <your-site> execute workforce_management.verify_fixes.run
+
+# Two people billing the same work at once. Deletes its records afterwards.
+bench --site <your-site> execute workforce_management.verify_billing_race.run
 
 # Roles and sign-in. Creates and changes data.
 bench --site <your-site> execute workforce_management.verify_phase6.run

@@ -51,12 +51,6 @@ function getNavGroups(role) {
           { to: '/field/payslips', label: 'My Payslips', icon: Wallet },
         ],
       },
-      {
-        label: 'Account',
-        items: [
-          { to: '/my-profile', label: 'My Profile', icon: UserCircle },
-        ],
-      },
     ];
   }
 
@@ -80,12 +74,6 @@ function getNavGroups(role) {
           { to: '/field/payslips', label: 'My Payslips', icon: Wallet },
         ],
       },
-      {
-        label: 'Account',
-        items: [
-          { to: '/my-profile', label: 'My Profile', icon: UserCircle },
-        ],
-      },
     ];
   }
 
@@ -94,7 +82,7 @@ function getNavGroups(role) {
       {
         label: 'Overview',
         items: [
-          { to: '/admin', label: 'Command Center', icon: LayoutDashboard, end: true },
+          { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
         ],
       },
       {
@@ -124,12 +112,6 @@ function getNavGroups(role) {
           { to: '/admin/materials', label: 'Materials Catalogue', icon: Package },
           { to: '/admin/employees', label: 'Employees', icon: Users },
           { to: '/admin/subcontractors', label: 'Subcontractors', icon: Briefcase },
-        ],
-      },
-      {
-        label: 'Account',
-        items: [
-          { to: '/my-profile', label: 'My Profile', icon: UserCircle },
         ],
       },
     ];
@@ -171,7 +153,7 @@ const COUNT_TONES = {
 
 function SidebarNav({ groups, getCount, collapsed = false, onNavigate }) {
   return (
-    <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-6 sidebar-scroll" aria-label="Main">
+    <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-5 sidebar-scroll" aria-label="Main">
       {groups.map((group) => (
         <div key={group.label}>
           {!collapsed && <p className="px-3 mb-1.5 text-xs font-medium text-white/45">{group.label}</p>}
@@ -189,7 +171,7 @@ function SidebarNav({ groups, getCount, collapsed = false, onNavigate }) {
                   aria-label={collapsed ? item.label : undefined}
                   className={({ isActive }) =>
                     cn(
-                      'group relative flex items-center gap-3 h-10 px-3 rounded-xl text-sm font-medium transition-colors',
+                      'group relative flex items-center gap-3 h-11 lg:h-9 px-3 rounded-lg text-sm font-medium transition-colors',
                       isActive ? 'bg-white/10 text-white' : 'text-white/65 hover:text-white hover:bg-white/5',
                       collapsed && 'justify-center px-0'
                     )
@@ -268,12 +250,14 @@ export function AppLayout({ children }) {
   const mobileTabs = useMemo(() => getMobileTabs(role), [role]);
 
   const allNavItems = useMemo(
-    () => navGroups.flatMap((g) => g.items.map((i) => ({ ...i, groupLabel: g.label }))),
+    () => [
+      ...navGroups.flatMap((g) => g.items.map((i) => ({ ...i, groupLabel: g.label }))),
+      { to: '/my-profile', label: 'My Profile', icon: UserCircle, groupLabel: 'Account' },
+    ],
     [navGroups]
   );
   const currentNav =
-    allNavItems.find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to))) ||
-    allNavItems[0];
+    allNavItems.find((i) => (i.end ? location.pathname === i.to : location.pathname.startsWith(i.to)));
 
   const fetchBadges = useCallback(async () => {
     if (!user?.user || role === 'Field Employee') return;
@@ -347,7 +331,7 @@ export function AppLayout({ children }) {
         Skip to content
       </a>
 
-      <aside className="hidden lg:flex print:hidden flex-col blueprint shrink-0 transition-[width] duration-200 sticky top-0 h-screen z-30 w-[var(--sidebar-w)]">
+      <aside className="hidden lg:flex print:hidden flex-col bg-ink shrink-0 transition-[width] duration-200 sticky top-0 h-screen z-30 w-[var(--sidebar-w)]">
         <div className={cn('h-20 px-5 flex items-center', collapsed && 'justify-center px-0')}>
           {collapsed ? <BrandMark /> : <Brand />}
         </div>
@@ -394,7 +378,17 @@ export function AppLayout({ children }) {
             <SidebarIcon className="h-[18px] w-[18px]" />
           </button>
           <BrandMark className="lg:hidden h-8 w-8" />
-          <p className="text-sm font-semibold text-slate-900 truncate">{currentNav?.label || 'Workspace'}</p>
+          <p className="text-sm font-semibold text-slate-900 truncate">
+            {currentNav && (
+              <span className="hidden sm:inline font-medium text-slate-500">
+                {currentNav.groupLabel}
+                <span className="mx-2 text-slate-300" aria-hidden="true">
+                  /
+                </span>
+              </span>
+            )}
+            {currentNav?.label || 'Workspace'}
+          </p>
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <button
@@ -476,7 +470,7 @@ export function AppLayout({ children }) {
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="fixed inset-0 bg-ink/60 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative z-10 w-[19rem] max-w-[85vw] blueprint h-full flex flex-col rounded-r-3xl overflow-hidden">
+          <div className="relative z-10 w-[19rem] max-w-[85vw] bg-ink h-full flex flex-col rounded-r-3xl overflow-hidden">
             <div className="h-20 px-5 flex items-center justify-between">
               <Brand />
               <button

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
 import { parseGoogleMapsCoordinates } from '@/utils/geolocation';
 import { formatCoords } from '@/lib/utils';
+import { SitesMap } from '@/components/map/SitesMap';
 import { SiteLocationPicker } from '@/components/map/SiteLocationPicker';
 import {
   Button,
@@ -133,11 +134,9 @@ export function SitesPage() {
     },
     {
       key: 'geofence_radius_m',
-      header: 'Geofence',
+      header: 'Check-in radius',
       render: (r) => (
-        <span className="font-mono-num text-xs font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-          {r.geofence_radius_m} m
-        </span>
+        <span className="font-mono-num font-semibold text-slate-900">{r.geofence_radius_m} m</span>
       ),
     },
     {
@@ -156,7 +155,7 @@ export function SitesPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -164,6 +163,8 @@ export function SitesPage() {
             size="icon"
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
+            title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -178,7 +179,7 @@ export function SitesPage() {
         <div>
           <h1 className="page-title">Project Sites</h1>
           <p className="text-sm text-slate-500">
-            Configure physical work sites, GPS coordinates, geofence radii, and assigned supervisors.
+            Where the crew works, and how close they must be to check in.
           </p>
         </div>
         <Button onClick={openNew}>
@@ -186,6 +187,8 @@ export function SitesPage() {
           Add Project Site
         </Button>
       </div>
+
+      <SitesMap sites={filtered} onSelect={openEdit} />
 
       <DataTable
         columns={columns}

@@ -16,7 +16,6 @@ import { formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
-  Card,
   CardListSkeleton,
   DataTable,
   EmployeeAvatar,
@@ -26,6 +25,7 @@ import {
   Select,
   SlideOverDrawer,
   StatCard,
+  StatGroup,
   StatusBadge,
   Textarea,
 } from '@/components/ui';
@@ -278,6 +278,7 @@ export function AssetsPage() {
     },
     {
       key: 'asset_name',
+      mobile: 'title',
       header: 'Asset / Tool',
       render: (r) => (
         <div>
@@ -321,6 +322,7 @@ export function AssetsPage() {
     },
     {
       key: 'actions',
+      mobile: 'wide',
       header: '',
       align: 'right',
       render: (r) => (
@@ -354,9 +356,9 @@ export function AssetsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="page-title">Physical Assets & Tools</h1>
+          <h1 className="page-title">Assets & Tools</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Track tools, machinery, custody handoffs, warehouse/site allocation, and maintenance history.
+            Who has each tool, where it is, and what needs repair.
           </p>
         </div>
         <Button onClick={openNewAsset}>
@@ -368,7 +370,7 @@ export function AssetsPage() {
       {loading && assets.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatGroup>
           <StatCard label="Total Assets" value={summary.total || 0} icon={Hammer} tone="indigo" />
           <StatCard label="Available" value={summary.available || 0} icon={CheckCircle2} tone="emerald" />
           <StatCard
@@ -385,25 +387,8 @@ export function AssetsPage() {
             icon={Wrench}
             tone={summary.maintenance_or_damaged > 0 ? 'rose' : 'slate'}
           />
-        </div>
+        </StatGroup>
       )}
-
-      {/* Filters */}
-      <Card className="p-4 flex flex-wrap items-center gap-3">
-        <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="w-48">
-          <option value="">All Categories</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </Select>
-        <Select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} className="w-52">
-          <option value="">All Locations</option>
-          <option value="__WAREHOUSE__">Central Warehouse</option>
-          {sites.map((s) => (
-            <option key={s.name} value={s.name}>{s.site_name}</option>
-          ))}
-        </Select>
-      </Card>
 
       {/* Asset Directory */}
       <DataTable
@@ -421,6 +406,23 @@ export function AssetsPage() {
           { label: 'Under Maintenance', value: 'Under Maintenance' },
           { label: 'Damaged', value: 'Damaged' },
         ]}
+        toolbarRight={
+          <>
+            <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="w-full sm:w-44" aria-label="Category">
+              <option value="">All Categories</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </Select>
+            <Select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} className="w-full sm:w-44" aria-label="Location">
+              <option value="">All Locations</option>
+              <option value="__WAREHOUSE__">Central Warehouse</option>
+              {sites.map((s) => (
+                <option key={s.name} value={s.name}>{s.site_name}</option>
+              ))}
+            </Select>
+          </>
+        }
         emptyIcon={Hammer}
         emptyTitle="No assets registered yet"
         emptyDescription="Register power tools, testing equipment, or machinery to track custody."

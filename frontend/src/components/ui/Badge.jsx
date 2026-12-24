@@ -45,11 +45,11 @@ const statusToneMap = {
   Draft: 'amber',
   Pending: 'amber',
   'On Hold': 'amber',
-  Contract: 'amber',
+  Contract: 'slate',
   'Correction Required': 'amber',
-  Inactive: 'rose',
+  Inactive: 'slate',
   Rejected: 'rose',
-  Cancelled: 'rose',
+  Cancelled: 'slate',
   Closed: 'slate',
   Planned: 'slate',
   Available: 'emerald',
@@ -62,7 +62,7 @@ const statusToneMap = {
   'In Stock': 'emerald',
   Inward: 'emerald',
   'Inter-Site Transfer': 'indigo',
-  'Work Consumption': 'amber',
+  'Work Consumption': 'slate',
   Adjustment: 'slate',
   'Return to Store': 'indigo',
   'Return to Client': 'indigo',
@@ -72,8 +72,23 @@ const statusToneMap = {
   Overdue: 'rose',
 };
 
+/** Settled statuses read as a dot and a word. Only those that need someone get a filled pill. */
 export function StatusBadge({ status, className }) {
   const tone = statusToneMap[status] || 'slate';
+  if (tone !== 'amber' && tone !== 'rose') {
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center gap-2 text-[13px] font-medium whitespace-nowrap w-fit',
+          tone === 'slate' ? 'text-slate-500' : 'text-slate-700',
+          className
+        )}
+      >
+        <span className={cn('h-2 w-2 rounded-full', dotMap[tone])} />
+        {status || 'Unknown'}
+      </span>
+    );
+  }
   return (
     <Badge tone={tone} dot className={className}>
       {status || 'Unknown'}

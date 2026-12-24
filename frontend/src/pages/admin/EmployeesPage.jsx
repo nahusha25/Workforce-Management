@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
 import { cn, formatINR } from '@/lib/utils';
 import {
-  Badge,
   Button,
   DataTable,
   EmployeeAvatar,
@@ -155,6 +154,7 @@ export function EmployeesPage() {
     },
     {
       key: 'full_name',
+      mobile: 'title',
       header: 'Employee',
       render: (r) => (
         <div className="flex items-center gap-3 min-w-[180px]">
@@ -172,8 +172,8 @@ export function EmployeesPage() {
       render: (r) => (
         <div className="space-y-1">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <Badge tone="indigo">{r.system_role}</Badge>
-            <StatusBadge status={r.classification} />
+            <span className="font-medium text-slate-800">{r.system_role}</span>
+            <span className="text-slate-500">{r.classification}</span>
           </div>
           {r.classification === 'Contract' && r.subcontractor_name && (
             <span className="inline-block text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
@@ -213,7 +213,7 @@ export function EmployeesPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -221,6 +221,8 @@ export function EmployeesPage() {
             size="icon"
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
+            title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -233,9 +235,9 @@ export function EmployeesPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="page-title">Employees & Onboarding</h1>
+          <h1 className="page-title">Employees</h1>
           <p className="text-sm text-slate-500">
-            Manage field employees, roles, Regular/Contract classification, pay rates, and assigned sites.
+            Everyone on the crew, with their role, pay and sites.
           </p>
         </div>
         <Button onClick={openNew}>

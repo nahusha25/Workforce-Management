@@ -131,6 +131,7 @@ export function WorkOrdersPage() {
     },
     {
       key: 'work_order_title',
+      mobile: 'title',
       header: 'Work Order',
       render: (r) => (
         <div>
@@ -148,7 +149,7 @@ export function WorkOrdersPage() {
       align: 'right',
       render: (r) => (
         <span className="font-mono-num text-slate-800">
-          {r.target_quantity} {r.uom || ''}
+          {Number(r.target_quantity) > 0 ? `${r.target_quantity} ${r.uom || ''}` : 'No target'}
         </span>
       ),
     },
@@ -163,7 +164,7 @@ export function WorkOrdersPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -171,6 +172,8 @@ export function WorkOrdersPage() {
             size="icon"
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
+            title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -184,7 +187,7 @@ export function WorkOrdersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Work Orders</h1>
-          <p className="text-sm text-slate-500">Create site work orders with billing basis and target quantities.</p>
+          <p className="text-sm text-slate-500">Jobs at each site, with the quantity to reach.</p>
         </div>
         <Button onClick={openNew}>
           <Plus className="h-4 w-4" />

@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { cn, formatINR, localDate } from '@/lib/utils';
+import { formatINR, formatPeriod, localDate } from '@/lib/utils';
 import {
   Badge,
   Button,
@@ -32,6 +32,8 @@ import {
   Select,
   SlideOverDrawer,
   StatCard,
+  StatGroup,
+  Tabs,
   StatusBadge,
   Textarea,
   ConfirmDialog,
@@ -302,8 +304,8 @@ export function PayrollPage() {
       key: 'period',
       header: 'Period',
       render: (r) => (
-        <span className="font-mono-num tabular-nums text-xs text-slate-700 whitespace-nowrap">
-          {r.period_start} → {r.period_end}
+        <span className="font-mono-num text-slate-700 whitespace-nowrap">
+          {formatPeriod(r.period_start, r.period_end)}
         </span>
       ),
     },
@@ -323,7 +325,7 @@ export function PayrollPage() {
       header: 'Reimbursements',
       align: 'right',
       render: (r) => (
-        <span className="font-mono-num tabular-nums text-amber-700 whitespace-nowrap">{formatINR(r.total_reimbursements)}</span>
+        <span className="font-mono-num tabular-nums text-slate-700 whitespace-nowrap">{formatINR(r.total_reimbursements)}</span>
       ),
     },
     {
@@ -349,7 +351,7 @@ export function PayrollPage() {
             Payroll
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Wages from attendance, overtime past 8 hours at the normal rate, and approved local purchases
+            Wages from attendance, with overtime past 8 hours and approved purchases
           </p>
         </div>
         <Button
@@ -367,7 +369,7 @@ export function PayrollPage() {
       {loading && runs.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatGroup>
           <StatCard
             label="Payroll Runs"
             value={summary.total_runs ?? 0}
@@ -396,42 +398,19 @@ export function PayrollPage() {
             icon={Banknote}
             tone="emerald"
           />
-        </div>
+        </StatGroup>
       )}
 
-      {/* Top Tabs */}
-      <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
-        <button
-          type="button"
-          onClick={() => setActiveTab('runs')}
-          className={cn(
-            'px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer',
-            activeTab === 'runs'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          )}
-        >
-          Employee Payroll
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('subcontractors')}
-          className={cn(
-            'px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5',
-            activeTab === 'subcontractors'
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          )}
-        >
-          <Building2 className="h-3.5 w-3.5" />
-          Subcontractor Payouts
-          {subPayouts.length > 0 && (
-            <span className="px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-mono-num">
-              {subPayouts.length}
-            </span>
-          )}
-        </button>
-      </div>
+      <Tabs
+        label="Payroll view"
+        className="border-b border-slate-200"
+        value={activeTab}
+        onChange={setActiveTab}
+        items={[
+          { value: 'runs', label: 'Employee payroll' },
+          { value: 'subcontractors', label: 'Subcontractor payouts', count: subPayouts.length },
+        ]}
+      />
 
       {activeTab === 'runs' ? (
         <DataTable

@@ -130,7 +130,7 @@ export function ClientsPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit">
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -139,6 +139,7 @@ export function ClientsPage() {
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
             title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -152,7 +153,7 @@ export function ClientsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Clients</h1>
-          <p className="text-sm text-slate-500">Manage client companies, billing details, and active status.</p>
+          <p className="text-sm text-slate-500">The companies you work for and who to contact.</p>
         </div>
         <Button onClick={openNew}>
           <Plus className="h-4 w-4" />

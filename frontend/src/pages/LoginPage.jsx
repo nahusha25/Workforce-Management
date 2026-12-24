@@ -8,6 +8,21 @@ import { BrandMark } from '@/components/BrandMark';
 import { SitePlan } from '@/components/SitePlan';
 import { cn } from '@/lib/utils';
 
+// The demo code is shown on screen, so these would let anyone in on a public site
+const IS_LOCAL = /^(localhost|127\.0\.0\.1|.+\.localhost)$/.test(window.location.hostname);
+const DEMO_NUMBERS = [
+  { label: 'Admin', mobile: '9999900001' },
+  { label: 'Employee', mobile: '9999900004' },
+];
+
+/** Keep ten digits, dropping the +91 or 0 that comes with a pasted number. */
+function cleanMobile(value) {
+  let digits = value.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits.slice(0, 10);
+}
+
 export function LoginPage() {
   const [mode, setMode] = useState('email');
   const [usr, setUsr] = useState('');
@@ -15,6 +30,8 @@ export function LoginPage() {
 
   // Mobile OTP state
   const [mobile, setMobile] = useState('');
+  const [mobileError, setMobileError] = useState('');
+  const mobileRef = useRef(null);
   const [otpSent, setOtpSent] = useState(false);
   const [maskedMobile, setMaskedMobile] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
@@ -58,15 +75,18 @@ export function LoginPage() {
 
   const handleRequestOtp = async (e) => {
     if (e) e.preventDefault();
-    if (!mobile.trim()) {
-      toast.error('Please enter your registered mobile number.');
+    if (mobile.length !== 10) {
+      setMobileError(
+        mobile ? `Enter all 10 digits. You have entered ${mobile.length}.` : 'Enter your 10-digit mobile number.'
+      );
+      mobileRef.current?.focus();
       return;
     }
     setSubmitting(true);
     try {
-      const res = await requestMobileOtp(mobile.trim());
+      const res = await requestMobileOtp(mobile);
       setOtpSent(true);
-      setMaskedMobile(res.masked_mobile || mobile.trim());
+      setMaskedMobile(res.masked_mobile || mobile);
       setDigits(['', '', '', '', '', '']);
       setCountdown(30);
       if (res.dev_otp) {
@@ -92,7 +112,7 @@ export function LoginPage() {
     }
     setSubmitting(true);
     try {
-      const ctx = await verifyMobileOtp(mobile.trim(), code);
+      const ctx = await verifyMobileOtp(mobile, code);
       toast.success('OTP verified — welcome back!');
       navigate(getDefaultRoute(ctx?.primary_role), { replace: true });
     } catch (err) {
@@ -227,20 +247,64 @@ export function LoginPage() {
             </Button>
           </form>
         ) : !otpSent ? (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
-            <FormField label="Registered Mobile Number" required hint="Enter the mobile number linked to your employee profile">
+          <form onSubmit={handleRequestOtp} noValidate className="space-y-4">
+            <FormField
+              label="Registered Mobile Number"
+              required
+              error={mobileError}
+              hint="The 10-digit number on your employee profile"
+            >
               <div className="relative">
-                <Smartphone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <Input
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center gap-2 text-sm text-slate-500 pointer-events-none">
+                  <Smartphone className="h-4 w-4 text-slate-400" />
+                  +91
+                </span>
+                <input
+                  ref={mobileRef}
                   type="tel"
+                  inputMode="numeric"
+                  aria-label="Registered mobile number"
+                  aria-invalid={mobileError ? true : undefined}
                   value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  placeholder="+91 9876543210"
-                  className="h-12 pl-10 font-mono-num"
+                  onChange={(e) => {
+                    setMobile(cleanMobile(e.target.value));
+                    setMobileError('');
+                  }}
+                  placeholder="9876543210"
+                  className="field h-12 pl-18 pr-14 font-mono-num"
                   autoComplete="tel"
                 />
+                <span
+                  className={cn(
+                    'absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-mono-num pointer-events-none',
+                    mobile.length === 10 ? 'font-semibold text-emerald-700' : 'text-slate-500'
+                  )}
+                  aria-hidden="true"
+                >
+                  {mobile.length}/10
+                </span>
               </div>
             </FormField>
+            {IS_LOCAL && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-slate-500 mr-1">Fill demo number</span>
+                {DEMO_NUMBERS.map((demo) => (
+                  <Button
+                    key={demo.mobile}
+                    size="sm"
+                    variant="secondary"
+                    className="h-10"
+                    aria-pressed={mobile === demo.mobile}
+                    onClick={() => {
+                      setMobile(demo.mobile);
+                      setMobileError('');
+                    }}
+                  >
+                    {demo.label}
+                  </Button>
+                ))}
+              </div>
+            )}
             <Button type="submit" loading={submitting} iconRight={ArrowRight} size="lg" className="w-full">
               Send code
             </Button>

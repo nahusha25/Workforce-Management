@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FolderKanban, Plus, Pencil, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
+import { formatPeriod } from '@/lib/utils';
 import {
   Button,
   DataTable,
@@ -108,9 +109,7 @@ export function ProjectsPage() {
       key: 'timeline',
       header: 'Timeline',
       render: (r) => (
-        <span className="font-mono-num text-xs text-slate-600">
-          {r.start_date || '—'} → {r.end_date || '—'}
-        </span>
+        <span className="font-mono-num text-slate-600">{formatPeriod(r.start_date, r.end_date)}</span>
       ),
     },
     {
@@ -124,7 +123,7 @@ export function ProjectsPage() {
       align: 'right',
       render: (r) => (
         <div className="inline-flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => openEdit(r)}>
+          <Button variant="ghost" size="icon" onClick={() => openEdit(r)} title="Edit" aria-label="Edit">
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -132,6 +131,8 @@ export function ProjectsPage() {
             size="icon"
             onClick={(e) => handleDelete(r, e)}
             className="text-slate-400 hover:text-rose-600"
+            title="Delete"
+            aria-label="Delete"
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -145,7 +146,7 @@ export function ProjectsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="page-title">Projects</h1>
-          <p className="text-sm text-slate-500">Link projects to clients with start/end dates and status tracking.</p>
+          <p className="text-sm text-slate-500">Work agreed with each client, and where it stands.</p>
         </div>
         <Button onClick={openNew}>
           <Plus className="h-4 w-4" />

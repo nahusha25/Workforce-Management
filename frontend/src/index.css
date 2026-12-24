@@ -190,6 +190,29 @@
     background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
   }
 
+  /* The grid fades out before it reaches the text */
+  .blueprint-soft {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--color-ink);
+  }
+  .blueprint-soft::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      linear-gradient(rgb(148 177 255 / 0.13) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(148 177 255 / 0.13) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(ellipse 60% 90% at 50% 0%, #000, transparent);
+  }
+
+  .page-title + p {
+    margin-top: 0.3rem;
+    max-width: 75ch;
+  }
+
   .field {
     width: 100%;
     background-color: var(--color-surface);
@@ -209,6 +232,14 @@
     outline: none;
     border-color: var(--color-indigo-500);
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-indigo-500) 16%, transparent);
+  }
+  select.field {
+    appearance: none;
+    text-overflow: ellipsis;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237c8aa8' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
   }
   .field:disabled {
     background-color: var(--color-slate-50);
@@ -364,4 +395,17 @@
 .leaflet-top,
 .leaflet-bottom {
   z-index: 10;
+}
+
+.leaflet-tooltip.site-label {
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-ink);
+  color: #fff;
+  font: 600 12px var(--font-sans);
+  box-shadow: 0 4px 12px rgb(10 21 48 / 0.25);
+}
+.leaflet-tooltip-top.site-label::before {
+  border-top-color: var(--color-ink);
 }

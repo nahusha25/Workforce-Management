@@ -19,7 +19,6 @@ import { cn, formatINR } from '@/lib/utils';
 import {
   Badge,
   Button,
-  Card,
   DataTable,
   FormField,
   Input,
@@ -27,6 +26,8 @@ import {
   Select,
   SlideOverDrawer,
   StatCard,
+  StatGroup,
+  Tabs,
   StatusBadge,
   Textarea,
 } from '@/components/ui';
@@ -341,6 +342,7 @@ export function InventoryPage() {
       : []),
     {
       key: 'material_name',
+      mobile: 'title',
       header: 'Material',
       render: (r) => (
         <div>
@@ -441,6 +443,7 @@ export function InventoryPage() {
     },
     {
       key: 'material_name',
+      mobile: 'title',
       header: 'Material',
       render: (r) => (
         <div>
@@ -516,109 +519,20 @@ export function InventoryPage() {
     },
   ];
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="page-title">Site Material Inventory</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Live site-wise stock balances, inward receipts, inter-site transfers, and immutable ledger.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" onClick={() => openAdjust()}>
-            <SlidersHorizontal className="h-4 w-4" /> Adjust
-          </Button>
-          <Button variant="secondary" onClick={() => openTransfer()}>
-            <ArrowLeftRight className="h-4 w-4" /> Transfer
-          </Button>
-          <Button onClick={() => openInward()}>
-            <PackagePlus className="h-4 w-4" /> Record Inward
-          </Button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      {loading && stockRows.length === 0 ? (
-        <KpiCardSkeleton count={4} />
-      ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard
-            label="Active SKUs Tracked"
-            value={summary.active_skus || 0}
-            icon={Boxes}
-            tone="indigo"
-            subtext="Site-material combinations"
-          />
-          <StatCard
-            label="Low Stock Alerts"
-            value={summary.low_stock_alerts || 0}
-            icon={AlertTriangle}
-            tone={summary.low_stock_alerts > 0 ? 'rose' : 'emerald'}
-            subtext="At or below reorder level"
-          />
-          <StatCard
-            label="Movements Today"
-            value={summary.movements_today || 0}
-            icon={TrendingUp}
-            tone="amber"
-            subtext="Inward, transfers & usage"
-          />
-          <StatCard
-            label="Estimated Stock Value"
-            value={formatINR(summary.estimated_stock_value || 0)}
-            icon={IndianRupee}
-            tone="emerald"
-            subtext="Based on standard unit cost"
-          />
-        </div>
-      )}
-
-      {/* Filter & Tab Bar */}
-      <Card className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('company')}
-            className={cn(
-              'px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5',
-              activeTab === 'company'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            )}
-          >
-            <Boxes className="h-3.5 w-3.5" /> Company Stock
-            <span className="font-mono-num text-[10px] opacity-80">({summary.company_skus ?? 0})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('client')}
-            className={cn(
-              'px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5',
-              activeTab === 'client'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            )}
-          >
-            <Building2 className="h-3.5 w-3.5" /> Client-Supplied Stock
-            <span className="font-mono-num text-[10px] opacity-80">({summary.client_skus ?? 0})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('ledger')}
-            className={cn(
-              'px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5',
-              activeTab === 'ledger'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            )}
-          >
-            <History className="h-3.5 w-3.5" /> Movement Ledger
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
+  const tabs = (
+    <Tabs
+      label="Stock view"
+      value={activeTab}
+      onChange={setActiveTab}
+      items={[
+        { value: 'company', label: 'Company stock', count: summary.company_skus ?? 0 },
+        { value: 'client', label: 'Client-supplied', count: summary.client_skus ?? 0 },
+        { value: 'ledger', label: 'Movements' },
+      ]}
+    />
+  );
+  const toolbar = (
+    <>
           {activeTab === 'ledger' && (
             <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
               {[
@@ -646,7 +560,8 @@ export function InventoryPage() {
           <Select
             value={siteFilter}
             onChange={(e) => setSiteFilter(e.target.value)}
-            className="w-52"
+            aria-label="Site"
+            className="w-full sm:w-48"
           >
             <option value="">All Project Sites</option>
             {sites.map((s) => (
@@ -659,24 +574,86 @@ export function InventoryPage() {
           {activeTab !== 'ledger' && (
             <button
               type="button"
+              aria-pressed={lowStockOnly}
               onClick={() => setLowStockOnly((v) => !v)}
               className={cn(
-                'px-3 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5',
+                'px-3 h-10 rounded-xl text-[13px] font-semibold border transition-colors cursor-pointer flex items-center gap-1.5',
                 lowStockOnly
                   ? 'bg-rose-50 text-rose-700 border-rose-200'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
               )}
             >
               <AlertTriangle className="h-3.5 w-3.5" />
-              Low Stock Only
+              Low stock only
             </button>
           )}
+    </>
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="page-title">Site Inventory</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            What is in stock at each site, and every movement in or out.
+          </p>
         </div>
-      </Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => openAdjust()}>
+            <SlidersHorizontal className="h-4 w-4" /> Adjust
+          </Button>
+          <Button variant="secondary" onClick={() => openTransfer()}>
+            <ArrowLeftRight className="h-4 w-4" /> Transfer
+          </Button>
+          <Button onClick={() => openInward()}>
+            <PackagePlus className="h-4 w-4" /> Record Inward
+          </Button>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      {loading && stockRows.length === 0 ? (
+        <KpiCardSkeleton count={4} />
+      ) : (
+        <StatGroup>
+          <StatCard
+            label="Materials in stock"
+            value={summary.active_skus || 0}
+            icon={Boxes}
+            tone="indigo"
+            subtext="Counted per site"
+          />
+          <StatCard
+            label="Low Stock Alerts"
+            value={summary.low_stock_alerts || 0}
+            icon={AlertTriangle}
+            tone={summary.low_stock_alerts > 0 ? 'rose' : 'emerald'}
+            subtext="At or below reorder level"
+          />
+          <StatCard
+            label="Movements Today"
+            value={summary.movements_today || 0}
+            icon={TrendingUp}
+            tone="amber"
+            subtext="Inward, transfers & usage"
+          />
+          <StatCard
+            label="Estimated Stock Value"
+            value={formatINR(summary.estimated_stock_value || 0)}
+            icon={IndianRupee}
+            tone="emerald"
+            subtext="Based on standard unit cost"
+          />
+        </StatGroup>
+      )}
 
       {/* Main Table */}
       {activeTab !== 'ledger' ? (
         <DataTable
+          tabs={tabs}
+          toolbarRight={toolbar}
           columns={stockColumns}
           data={visibleStockRows}
           loading={loading}
@@ -696,6 +673,8 @@ export function InventoryPage() {
         />
       ) : (
         <DataTable
+          tabs={tabs}
+          toolbarRight={toolbar}
           columns={ledgerColumns}
           data={filteredMovements}
           loading={loading}

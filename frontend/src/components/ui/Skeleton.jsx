@@ -21,9 +21,16 @@ export function TableSkeleton({ rows = 5, cols = 5 }) {
 
 export function KpiCardSkeleton({ count = 4 }) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4" aria-hidden="true">
+    <div
+      className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-200/80 shadow-card"
+      aria-hidden="true"
+    >
       {Array.from({ length: count }).map((_, i) => (
-        <CardSkeleton key={i} />
+        <div key={i} className="bg-white p-4 sm:p-5 space-y-3">
+          <Skeleton className="h-3.5 w-24" />
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-3 w-32 max-w-full" />
+        </div>
       ))}
     </div>
   );

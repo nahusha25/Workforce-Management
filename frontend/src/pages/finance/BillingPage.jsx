@@ -6,13 +6,12 @@ import {
   IndianRupee,
   Printer,
   XCircle,
-  CheckCircle2,
-  CreditCard,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { callMethod } from '@/lib/api';
-import { formatINR, localDate } from '@/lib/utils';
+import { cn, formatINR, formatPeriod, localDate } from '@/lib/utils';
 import {
+  Card,
   Button,
   DataTable,
   FormField,
@@ -20,11 +19,92 @@ import {
   KpiCardSkeleton,
   Select,
   SlideOverDrawer,
-  StatCard,
   StatusBadge,
   Textarea,
   ConfirmDialog,
 } from '@/components/ui';
+
+const FLOW_TONES = {
+  ready: { bar: 'bg-indigo-300', dot: 'bg-indigo-300' },
+  waiting: { bar: 'bg-amber-400', dot: 'bg-amber-400' },
+  collected: { bar: 'bg-emerald-500', dot: 'bg-emerald-500' },
+};
+
+/** Where the money is: work not billed yet, invoices waiting for payment, and cash received. */
+function MoneyFlow({ summary, onInvoice, onShowOverdue }) {
+  const steps = [
+    {
+      key: 'ready',
+      label: 'Ready to invoice',
+      value: Number(summary.unbilled_verified_work) || 0,
+      note: 'Approved work, before GST',
+      action: { label: 'Create an invoice', onClick: onInvoice },
+    },
+    {
+      key: 'waiting',
+      label: 'Waiting for payment',
+      value: Number(summary.outstanding_balance) || 0,
+      note: summary.overdue_count ? `${formatINR(summary.overdue_balance, 0)} is overdue` : 'Nothing overdue',
+      action: summary.overdue_count ? { label: 'Show overdue', onClick: onShowOverdue } : null,
+    },
+    {
+      key: 'collected',
+      label: 'Collected',
+      value: Number(summary.total_collected) || 0,
+      note: `Of ${formatINR(summary.total_invoiced, 0)} invoiced`,
+    },
+  ];
+  const total = steps.reduce((sum, step) => sum + step.value, 0);
+
+  return (
+    <Card className="p-5 sm:p-6 print:hidden">
+      <div className="flex h-3 gap-1" aria-hidden="true">
+        {total === 0 && <span className="flex-1 rounded-full bg-slate-100" />}
+        {steps
+          .filter((step) => step.value > 0)
+          .map((step) => (
+            <span
+              key={step.key}
+              className={cn('min-w-2 rounded-full animate-grow-x', FLOW_TONES[step.key].bar)}
+              style={{ flexGrow: step.value, flexBasis: 0 }}
+            />
+          ))}
+      </div>
+      <dl className="mt-5 grid sm:grid-cols-3 gap-5 sm:gap-6">
+        {steps.map((step) => (
+          <div key={step.key}>
+            <dt className="flex items-center gap-2 text-[13px] font-medium text-slate-600">
+              <span className={cn('h-2.5 w-2.5 rounded-full', FLOW_TONES[step.key].dot)} />
+              {step.label}
+            </dt>
+            <dd className="mt-2">
+              <span
+                className={cn(
+                  'block text-2xl xl:text-3xl leading-none font-bold font-wide font-mono-num',
+                  step.value ? 'text-slate-900' : 'text-slate-400'
+                )}
+              >
+                {formatINR(step.value, 0)}
+              </span>
+              <span className="mt-2 flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+                {step.note}
+                {step.action && step.value > 0 && (
+                  <button
+                    type="button"
+                    onClick={step.action.onClick}
+                    className="py-1 text-[13px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                  >
+                    {step.action.label}
+                  </button>
+                )}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
 
 export function BillingPage() {
   const [invoices, setInvoices] = useState([]);
@@ -233,8 +313,8 @@ export function BillingPage() {
       key: 'period',
       header: 'Billing Period',
       render: (r) => (
-        <span className="font-mono-num tabular-nums text-xs text-slate-600 whitespace-nowrap">
-          {r.billing_start} → {r.billing_end}
+        <span className="font-mono-num text-slate-600 whitespace-nowrap">
+          {formatPeriod(r.billing_start, r.billing_end)}
         </span>
       ),
     },
@@ -253,7 +333,12 @@ export function BillingPage() {
       header: 'Balance Due',
       align: 'right',
       render: (r) => (
-        <span className="font-mono-num tabular-nums text-amber-700 whitespace-nowrap">
+        <span
+          className={cn(
+            'font-mono-num whitespace-nowrap',
+            r.status !== 'Cancelled' && r.balance_due > 0 ? 'font-semibold text-amber-700' : 'text-slate-400'
+          )}
+        >
           {r.status === 'Cancelled' ? '—' : formatINR(r.balance_due)}
         </span>
       ),
@@ -281,7 +366,7 @@ export function BillingPage() {
             Client Billing
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Turn verified measurements into GST invoices and track what clients owe
+            Turn approved work into GST invoices and track what clients owe
           </p>
         </div>
         <Button
@@ -301,40 +386,14 @@ export function BillingPage() {
           <KpiCardSkeleton count={4} />
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 print:hidden">
-          <StatCard
-            label="Total Invoiced"
-            value={formatINR(summary.total_invoiced, 0)}
-            subtext="Active GST invoices"
-            icon={Receipt}
-            tone="indigo"
-          />
-          <StatCard
-            label="Collected"
-            value={formatINR(summary.total_collected, 0)}
-            subtext="Payments received"
-            icon={CheckCircle2}
-            tone="emerald"
-          />
-          <StatCard
-            label="Outstanding Balance"
-            value={formatINR(summary.outstanding_balance, 0)}
-            subtext={
-              summary.overdue_count
-                ? `${formatINR(summary.overdue_balance, 0)} overdue on ${summary.overdue_count} invoice${summary.overdue_count === 1 ? '' : 's'}`
-                : 'Nothing overdue'
-            }
-            icon={IndianRupee}
-            tone={summary.overdue_count ? 'rose' : 'amber'}
-          />
-          <StatCard
-            label="Unbilled Verified Work"
-            value={formatINR(summary.unbilled_verified_work, 0)}
-            subtext="Ready to invoice"
-            icon={CreditCard}
-            tone="indigo"
-          />
-        </div>
+        <MoneyFlow
+          summary={summary}
+          onInvoice={() => {
+            setPreviewData(null);
+            setGenOpen(true);
+          }}
+          onShowOverdue={() => setStatusFilter('overdue')}
+        />
       )}
 
       {/* Invoices Table */}
@@ -467,7 +526,7 @@ export function BillingPage() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
-                    <th className="py-2 px-3">Work Order</th>
+                    <th className="max-sm:hidden py-2 px-3">Work Order</th>
                     <th className="py-2 px-3">Activity</th>
                     <th className="py-2 px-3 text-right">Verified Qty</th>
                     <th className="py-2 px-3 text-right">Rate</th>
@@ -477,7 +536,7 @@ export function BillingPage() {
                 <tbody className="divide-y divide-slate-100">
                   {previewData.items.map((it, idx) => (
                     <tr key={idx}>
-                      <td className="py-2.5 px-3 font-mono-num text-slate-700">{it.work_order}</td>
+                      <td className="max-sm:hidden py-2.5 px-3 font-mono-num text-slate-700">{it.work_order}</td>
                       <td className="py-2.5 px-3 font-medium text-slate-900">{it.description}</td>
                       <td className="py-2.5 px-3 text-right font-mono-num">
                         {it.verified_qty} {it.uom}
@@ -584,7 +643,7 @@ export function BillingPage() {
                 </p>
                 <p className="font-mono-num text-slate-700">Due Date: {inv.due_date || '-'}</p>
                 <p className="font-mono-num text-slate-500">
-                  Period: {inv.billing_start} → {inv.billing_end}
+                  Period: {formatPeriod(inv.billing_start, inv.billing_end)}
                 </p>
               </div>
             </div>
@@ -594,7 +653,7 @@ export function BillingPage() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500">
-                    <th className="py-2.5 px-3">Work Order</th>
+                    <th className="max-sm:hidden py-2.5 px-3">Work Order</th>
                     <th className="py-2.5 px-3">Description</th>
                     <th className="py-2.5 px-3 text-right">Qty</th>
                     <th className="py-2.5 px-3 text-right">Rate</th>
@@ -604,7 +663,7 @@ export function BillingPage() {
                 <tbody className="divide-y divide-slate-100">
                   {(inv.items || []).map((it) => (
                     <tr key={it.name}>
-                      <td className="py-2.5 px-3 font-mono-num text-slate-600">{it.work_order}</td>
+                      <td className="max-sm:hidden py-2.5 px-3 font-mono-num text-slate-600">{it.work_order}</td>
                       <td className="py-2.5 px-3 font-medium text-slate-900">{it.description}</td>
                       <td className="py-2.5 px-3 text-right font-mono-num">
                         {it.verified_qty} {it.uom}

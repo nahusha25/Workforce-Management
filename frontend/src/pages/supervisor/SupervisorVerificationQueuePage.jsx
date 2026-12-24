@@ -6,7 +6,6 @@ import {
   Camera,
   IndianRupee,
   AlertTriangle,
-  CheckCircle2,
   ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -21,6 +20,7 @@ import {
   KpiCardSkeleton,
   Select,
   StatCard,
+  StatGroup,
   StatusBadge,
 } from '@/components/ui';
 
@@ -85,36 +85,39 @@ export function SupervisorVerificationQueuePage() {
     {
       key: 'site_name',
       header: 'Site & Attendance',
-      render: (row) => (
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-slate-800 whitespace-nowrap">{row.site_name || '—'}</p>
-          <div className="flex items-center gap-1.5 whitespace-nowrap">
-            <Badge
-              tone={
-                row.attendance_status === 'Checked Out'
-                  ? 'emerald'
-                  : row.attendance_status === 'On Site'
-                  ? 'indigo'
-                  : 'slate'
-              }
-              dot
-            >
-              {row.attendance_status}
-            </Badge>
-            {row.working_hours > 0 && (
-              <span className="text-xs font-mono-num tabular-nums text-slate-500">{row.working_hours}h</span>
-            )}
+      render: (row) =>
+        !row.site_name && row.attendance_status === 'Not Checked In' ? (
+          <span className="text-slate-500">Not checked in</span>
+        ) : (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-slate-800 whitespace-nowrap">{row.site_name}</p>
+            <div className="flex items-center gap-1.5 whitespace-nowrap">
+              <Badge
+                tone={
+                  row.attendance_status === 'Checked Out'
+                    ? 'emerald'
+                    : row.attendance_status === 'On Site'
+                    ? 'indigo'
+                    : 'slate'
+                }
+                dot
+              >
+                {row.attendance_status}
+              </Badge>
+              {row.working_hours > 0 && (
+                <span className="text-xs font-mono-num tabular-nums text-slate-500">{row.working_hours}h</span>
+              )}
+            </div>
           </div>
-        </div>
-      ),
+        ),
     },
     {
       key: 'activity_count',
       header: 'Work & Photos',
       render: (row) => (
         <div className="text-xs font-mono-num tabular-nums text-slate-700 space-y-0.5 whitespace-nowrap">
-          <p>{row.activity_count} activities</p>
-          <p className="text-slate-500">{row.photo_count} photos</p>
+          <p>{row.activity_count} {row.activity_count === 1 ? 'activity' : 'activities'}</p>
+          <p className="text-slate-500">{row.photo_count} {row.photo_count === 1 ? 'photo' : 'photos'}</p>
         </div>
       ),
     },
@@ -213,11 +216,11 @@ export function SupervisorVerificationQueuePage() {
       {loading && records.length === 0 ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatGroup>
           <StatCard
             label="Employees Logged"
             value={`${summary.employees_logged || 0} / ${summary.total_employees || 0}`}
-            subtext={`${summary.verified_days || 0} day(s) verified`}
+            subtext={`${summary.verified_days || 0} verified`}
             icon={Users}
             tone="indigo"
             progressPct={
@@ -248,7 +251,7 @@ export function SupervisorVerificationQueuePage() {
             icon={IndianRupee}
             tone="slate"
           />
-        </div>
+        </StatGroup>
       )}
 
       <DataTable

@@ -28,7 +28,6 @@ import { callMethod } from '@/lib/api';
 import { useAuth } from '@/components/auth/AuthContext';
 import { cn, formatINR, localDate, localDateOffset } from '@/lib/utils';
 import {
-  Badge,
   Button,
   Card,
   CardContent,
@@ -40,6 +39,7 @@ import {
   Select,
   Skeleton,
   StatCard,
+  StatGroup,
 } from '@/components/ui';
 
 const MODULES = [
@@ -71,17 +71,81 @@ function CrewStrip({ present, total }) {
   const cells = Math.min(total, 60);
   const lit = total > 60 ? Math.round((present / total) * 60) : Math.min(present, cells);
   return (
-    <div className="flex flex-wrap gap-1.5" role="img" aria-label={`${present} of ${total} crew checked in`}>
+    <div className="flex flex-wrap gap-1.5 max-w-md" role="img" aria-label={`${present} of ${total} crew checked in`}>
       {Array.from({ length: cells }).map((_, i) => (
         <span
           key={i}
           className={cn(
-            'h-7 w-3.5 rounded-[4px]',
+            'h-9 min-w-3 flex-1 rounded-md',
             i < lit ? 'bg-hivis' : 'bg-white/10 ring-1 ring-inset ring-white/15'
           )}
         />
       ))}
     </div>
+  );
+}
+
+const SPLIT = [
+  { key: 'material_spend', label: 'Material', color: 'var(--chart-2)' },
+  { key: 'payroll_cost', label: 'Payroll', color: 'var(--chart-1)' },
+  { key: 'margin', label: 'Margin', color: 'var(--chart-3)' },
+];
+
+/** What each site earned, and how much of it went on material and pay. Bars share one scale. */
+function SiteMargins({ sites }) {
+  const active = sites
+    .filter((s) => s.billable_value || s.material_spend || s.payroll_cost)
+    .sort((a, b) => b.billable_value - a.billable_value);
+  const idle = sites.length - active.length;
+  const cost = (s) => (s.material_spend || 0) + (s.payroll_cost || 0);
+  const scale = Math.max(1, ...active.map((s) => Math.max(s.billable_value || 0, cost(s))));
+
+  if (active.length === 0) {
+    return <p className="py-10 text-center text-sm text-slate-500">No site activity in this period.</p>;
+  }
+  return (
+    <>
+      <ul className="divide-y divide-slate-100">
+        {active.map((site) => (
+          <li
+            key={site.site}
+            className="px-5 sm:px-6 py-4 grid grid-cols-[1fr_auto] md:grid-cols-[minmax(0,11rem)_1fr_8rem_8rem] items-center gap-x-6 gap-y-2.5"
+          >
+            <p className="text-sm font-semibold text-slate-900 truncate">{site.site_name || site.site}</p>
+            <div
+              className="order-last md:order-none col-span-2 md:col-span-1 flex h-3 gap-0.5"
+              role="img"
+              aria-label={SPLIT.map((p) => `${p.label} ${formatINR(site[p.key], 0)}`).join(', ')}
+            >
+              {SPLIT.filter((p) => site[p.key] > 0).map((p) => (
+                <span
+                  key={p.key}
+                  title={`${p.label} ${formatINR(site[p.key], 0)}`}
+                  className="min-w-1 rounded-[4px] animate-grow-x"
+                  style={{ width: `${(site[p.key] / scale) * 100}%`, background: p.color }}
+                />
+              ))}
+            </div>
+            <p className="hidden md:block text-right text-sm text-slate-600 font-mono-num">
+              {formatINR(site.billable_value, 0)}
+            </p>
+            <p
+              className={cn(
+                'text-right text-sm font-bold font-mono-num',
+                site.margin >= 0 ? 'text-emerald-700' : 'text-rose-700'
+              )}
+            >
+              {formatINR(site.margin, 0)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      {idle > 0 && (
+        <p className="px-5 sm:px-6 py-3 border-t border-slate-100 text-xs text-slate-500">
+          {idle} {idle === 1 ? 'site' : 'sites'} with no activity in this period
+        </p>
+      )}
+    </>
   );
 }
 
@@ -116,7 +180,7 @@ function TrendCharts({ trend }) {
           <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: 'var(--chart-2)' }} /> Material spend
         </span>
       </div>
-      <div className="h-52">
+      <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={trend} margin={margin} barGap={2} syncId="trend">
             <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
@@ -225,10 +289,13 @@ export function AdminOverviewPage() {
 
   const kpis = data?.kpis || {};
   const trend = data?.daily_trend || [];
-  const workOrders = data?.work_order_progress || [];
+  // Jobs with a target first: those are the ones that can fall behind
+  const allWorkOrders = data?.work_order_progress || [];
+  const workOrders = [...allWorkOrders]
+    .sort((a, b) => (Number(b.target_quantity) > 0) - (Number(a.target_quantity) > 0))
+    .slice(0, 6);
   const siteFinancials = data?.site_financials || [];
   const alerts = data?.alerts?.items || [];
-  const assets = kpis.asset_counts || {};
   const margin = kpis.estimated_gross_margin || 0;
   const siteLabel = sites.find((s) => s.name === projectSite)?.site_name;
 
@@ -290,7 +357,7 @@ export function AdminOverviewPage() {
       )}
 
       {/* Today */}
-      <section className="blueprint rounded-3xl text-white overflow-hidden grid lg:grid-cols-[1.15fr_1fr]">
+      <section className="blueprint-soft rounded-3xl text-white overflow-hidden grid lg:grid-cols-[1.15fr_1fr]">
         <div className="p-6 sm:p-8">
           <p className="flex items-center gap-2.5 text-sm font-medium text-white/75">
             <span className="relative flex h-2.5 w-2.5">
@@ -357,7 +424,7 @@ export function AdminOverviewPage() {
       {!data ? (
         <KpiCardSkeleton count={4} />
       ) : (
-        <div className={cn('grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 transition-opacity', loading && 'opacity-60')}>
+        <StatGroup className={cn('transition-opacity', loading && 'opacity-60')}>
           <StatCard
             label="Verified work"
             value={formatINR(kpis.verified_billable_value, 0)}
@@ -386,7 +453,7 @@ export function AdminOverviewPage() {
             icon={Receipt}
             tone="slate"
           />
-        </div>
+        </StatGroup>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -417,10 +484,10 @@ export function AdminOverviewPage() {
               <CardDescription>Approved quantity against target</CardDescription>
             </div>
             <Link to="/admin/work-orders" className="text-sm font-semibold text-indigo-600 hover:underline whitespace-nowrap">
-              View all
+              {allWorkOrders.length > workOrders.length ? `View all ${allWorkOrders.length}` : 'View all'}
             </Link>
           </CardHeader>
-          <CardContent className="space-y-5 max-h-[26rem] overflow-y-auto">
+          <CardContent className="space-y-5">
             {data && workOrders.length === 0 && (
               <p className="text-sm text-slate-500 py-10 text-center">No open work orders.</p>
             )}
@@ -428,13 +495,10 @@ export function AdminOverviewPage() {
               const hasTarget = Number(wo.target_quantity) > 0;
               return (
                 <div key={wo.work_order}>
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-slate-900 truncate">{wo.title}</p>
-                      <p className="text-xs text-slate-500 truncate mt-0.5">{wo.site}</p>
-                    </div>
-                    <p className="text-lg font-bold font-wide font-mono-num text-slate-900 leading-tight">
-                      {hasTarget ? `${wo.completion_pct}%` : wo.completed_quantity}
+                  <div className="flex items-baseline justify-between gap-4">
+                    <p className="min-w-0 text-sm font-semibold text-slate-900 truncate">{wo.title}</p>
+                    <p className="shrink-0 text-sm font-bold font-mono-num text-slate-900">
+                      {hasTarget ? `${wo.completion_pct}%` : `${wo.completed_quantity} ${wo.uom}`}
                     </p>
                   </div>
                   {hasTarget && (
@@ -445,10 +509,10 @@ export function AdminOverviewPage() {
                       />
                     </div>
                   )}
-                  <p className="mt-1.5 text-xs text-slate-500 font-mono-num">
+                  <p className="mt-1 text-xs text-slate-500 truncate font-mono-num">
                     {hasTarget
-                      ? `${wo.completed_quantity} of ${wo.target_quantity} ${wo.uom}`
-                      : `${wo.uom} approved, no target set`}
+                      ? `${wo.completed_quantity} of ${wo.target_quantity} ${wo.uom}, ${wo.site}`
+                      : `No target set, ${wo.site}`}
                   </p>
                 </div>
               );
@@ -463,69 +527,35 @@ export function AdminOverviewPage() {
             <CardTitle>Margin by site</CardTitle>
             <CardDescription>Verified work less material and payroll for the selected period</CardDescription>
           </div>
-          <div className="flex items-center gap-2">
-            <Badge tone="emerald">{assets.available ?? 0} tools available</Badge>
-            <Badge tone="indigo">{assets.assigned ?? 0} in use</Badge>
-          </div>
         </CardHeader>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-xs text-slate-500 whitespace-nowrap [&>th]:font-semibold [&>th]:py-3 [&>th]:px-5">
-                <th>Site</th>
-                <th className="text-right">Verified work</th>
-                <th className="text-right">Material</th>
-                <th className="text-right">Payroll</th>
-                <th className="text-right">Margin</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {siteFinancials.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-500">
-                    {data ? 'No site activity in this period.' : 'Loading…'}
-                  </td>
-                </tr>
-              ) : (
-                siteFinancials.map((sf) => (
-                  <tr
-                    key={sf.site}
-                    className="hover:bg-indigo-50/50 text-slate-700 whitespace-nowrap [&>td]:py-3.5 [&>td]:px-5"
-                  >
-                    <td className="font-semibold text-slate-900">{sf.site_name || sf.site}</td>
-                    <td className="text-right font-mono-num">{formatINR(sf.billable_value, 0)}</td>
-                    <td className="text-right font-mono-num">{formatINR(sf.material_spend, 0)}</td>
-                    <td className="text-right font-mono-num">{formatINR(sf.payroll_cost, 0)}</td>
-                    <td
-                      className={cn(
-                        'text-right font-mono-num font-bold',
-                        sf.margin >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                      )}
-                    >
-                      {formatINR(sf.margin, 0)}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="px-5 sm:px-6 py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+          {SPLIT.map((p) => (
+            <span key={p.key} className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: p.color }} /> {p.label}
+            </span>
+          ))}
+          <span className="hidden md:flex ml-auto gap-6 text-right font-semibold text-slate-500">
+            <span className="w-32">Verified work</span>
+            <span className="w-32">Margin</span>
+          </span>
         </div>
+        {data ? <SiteMargins sites={siteFinancials} /> : <Skeleton className="h-40 m-5" />}
       </Card>
 
       <section>
         <h2 className="text-base font-bold text-slate-900 mb-3">Records</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-px overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-200/80 shadow-card">
           {MODULES.map(({ title, to, icon, key }) => (
             <Link
               key={to}
               to={to}
-              className="group flex items-center gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-300 hover:shadow-lift transition"
+              className="group flex items-center gap-3 px-4 sm:px-5 h-14 bg-white hover:text-indigo-600 text-slate-800 transition-colors focus-visible:-outline-offset-2"
             >
               {React.createElement(icon, {
-                className: 'h-5 w-5 shrink-0 text-slate-400 group-hover:text-indigo-600 transition-colors',
+                className: 'h-[18px] w-[18px] shrink-0 text-slate-400 group-hover:text-indigo-600 transition-colors',
               })}
-              <span className="text-sm font-semibold text-slate-800 truncate">{title}</span>
-              <span className="ml-auto text-sm font-bold font-mono-num text-slate-500">{counts?.[key] ?? ''}</span>
+              <span className="text-sm font-semibold truncate">{title}</span>
+              <span className="ml-auto text-sm font-mono-num text-slate-500">{counts?.[key] ?? ''}</span>
             </Link>
           ))}
         </div>

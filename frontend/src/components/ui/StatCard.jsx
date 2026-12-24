@@ -1,13 +1,12 @@
 import React from 'react';
-import { Card } from './Card';
 import { cn } from '@/lib/utils';
 
 const iconTones = {
-  indigo: 'bg-indigo-50 text-indigo-600',
-  emerald: 'bg-emerald-50 text-emerald-600',
-  amber: 'bg-amber-50 text-amber-600',
-  rose: 'bg-rose-50 text-rose-600',
-  slate: 'bg-slate-100 text-slate-600',
+  indigo: 'text-indigo-600',
+  emerald: 'text-emerald-600',
+  amber: 'text-amber-600',
+  rose: 'text-rose-600',
+  slate: 'text-slate-400',
 };
 
 const barTones = {
@@ -18,9 +17,23 @@ const barTones = {
   slate: 'bg-slate-500',
 };
 
+/** One panel of figures, divided by hairlines. Holds StatCards. */
+export function StatGroup({ className, children }) {
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-200/80 shadow-card',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A figure inside a StatGroup. Zeros are dimmed so the numbers that matter stand out. */
 export function StatCard({
   label,
-  title,
   value,
   subtext,
   icon: Icon,
@@ -30,23 +43,24 @@ export function StatCard({
   className,
 }) {
   const pct = typeof progressPct === 'number' ? Math.max(0, Math.min(100, progressPct)) : null;
+  const isZero = /^₹?0(\.0+)?$/.test(String(value ?? 0).replace(/\s/g, ''));
 
   return (
-    <Card className={cn('p-4 sm:p-5 flex flex-col transition-shadow duration-200 hover:shadow-lift', className)}>
-      <div className="flex items-center gap-2.5">
+    <div className={cn('bg-white p-4 sm:p-5 flex flex-col', className)}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[13px] font-medium text-slate-600 leading-snug">{label}</p>
         {Icon && (
-          <span
-            className={cn(
-              'h-8 w-8 rounded-lg flex items-center justify-center shrink-0',
-              iconTones[tone] || iconTones.indigo
-            )}
-          >
-            <Icon className="h-4 w-4" />
-          </span>
+          <Icon
+            className={cn('h-4 w-4 shrink-0 mt-0.5', isZero ? 'text-slate-400' : iconTones[tone] || iconTones.indigo)}
+          />
         )}
-        <p className="text-[13px] font-medium text-slate-600 leading-tight">{label || title}</p>
       </div>
-      <p className="mt-3 text-xl sm:text-2xl xl:text-[1.75rem] leading-none break-words font-bold font-wide text-slate-900 font-mono-num">
+      <p
+        className={cn(
+          'mt-2.5 text-xl sm:text-2xl xl:text-[1.75rem] leading-none break-words font-bold font-wide font-mono-num',
+          isZero ? 'text-slate-400' : 'text-slate-900',
+        )}
+      >
         {value}
       </p>
       {subtext && <p className="text-xs text-slate-500 mt-2">{subtext}</p>}
@@ -65,6 +79,6 @@ export function StatCard({
           </div>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

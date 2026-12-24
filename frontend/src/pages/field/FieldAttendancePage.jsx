@@ -228,7 +228,7 @@ export function FieldAttendancePage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      <section className="blueprint rounded-3xl text-white overflow-hidden grid md:grid-cols-2">
+      <section className="blueprint-soft rounded-3xl text-white overflow-hidden grid md:grid-cols-2">
         <div className="relative flex flex-col items-center justify-center px-6 pt-6 md:p-8">
           <GeofenceRadar
             coords={coords}
